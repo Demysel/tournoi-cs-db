@@ -30,9 +30,9 @@ export async function closeSql() {
 export type User = { id: string; email: string; steam: string; db: SupabaseClient };
 
 /** Crée un compte confirmé (comme après le clic sur le lien e-mail) et le connecte. */
-export async function makeUser(opts: { steam?: string; agencyId?: string; admin?: boolean } = {}): Promise<User> {
+export async function makeUser(opts: { steam?: string; agencyId?: string; admin?: boolean; email?: string } = {}): Promise<User> {
   const tag = uid();
-  const email = `joueur-${tag}@example.test`;
+  const email = opts.email ?? `joueur-${tag}@example.test`;
   const steam = opts.steam ?? `Joueur_${tag}`;
   const { data, error } = await service.auth.admin.createUser({
     email,

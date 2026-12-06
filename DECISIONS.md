@@ -17,10 +17,11 @@ représentants du personnel en décident autrement.
 | A7 | Lien de confirmation et de réinitialisation : modèle d'e-mail **`token_hash` → `/auth/confirm`** (vérification côté serveur). | Fonctionne même si le lien est ouvert sur un autre appareil que celui de l'inscription. |
 | A8 | **Heure de Paris** : les dates saisies sont envoyées en heure locale sans fuseau et converties par PostgreSQL (`at time zone 'Europe/Paris'`), affichage avec `Intl` en `Europe/Paris`. | Changements d'heure gérés par la base de fuseaux de PostgreSQL, pas par du code maison. |
 | A9 | `cacheComponents` (nouveau modèle de cache Next 16) **désactivé** : rendu dynamique. | Presque toutes les pages dépendent de la session ou de données qui changent à chaque résultat. Simplicité et données toujours fraîches. |
-| A10 | **Polices auto-hébergées** (Fontsource : Inter, Space Grotesk), aucune requête vers Google Fonts. | RGPD (pas de transfert d'IP à un tiers) et build sans réseau. |
+| A10 | **Polices auto-hébergées** dans `src/app/fonts` et chargées par `next/font/local` : Saira (titres, largeur condensée), Instrument Sans (texte), JetBrains Mono (chiffres, étiquettes). Licence SIL OFL 1.1. Aucune requête vers Google Fonts. | RGPD (pas de transfert d'IP à un tiers) et build sans réseau. |
 | A11 | Composants maison sur Tailwind 4 plutôt que shadcn/ui. | Quelques composants suffisent (verre, boutons, champs, dialogues natifs `<dialog>`) ; moins de dépendances. |
 | A12 | **Captures d'écran dans un bucket Supabase Storage privé** (`match-evidence`, 5 Mo, PNG/JPEG/WebP), chemin `<match>/<fichier>`. Dépôt : capitaines du match ; lecture : membres des deux équipes et administration (liens signés temporaires). | Preuves jamais publiques. |
 | A13 | Tests : **Vitest** (unitaires + intégration contre une vraie pile Supabase locale : Postgres, Auth, PostgREST, Storage via `supabase/local/docker-compose.yml`) et **Playwright** (parcours). | Les règles de sécurité (RLS, fonctions) sont testées dans les conditions réelles. |
+| A15 | **Jeu de démonstration local** (`npm run db:seed`, données fictives) réservé à la pile locale : le script refuse toute autre adresse que `localhost`. Le site de production ne contient jamais de données inventées. | Vérifier l'affichage et les parcours sans toucher à la production. |
 | A14 | Migrations SQL versionnées dans `supabase/migrations/` (format compatible Supabase CLI). | Rejouables à l'identique en local et en production. |
 
 ## Fonctionnel

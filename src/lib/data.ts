@@ -1,0 +1,158 @@
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "./supabase/server";
+import type { Agency, Group, Match, Profile, Registration, Round, Rules, Settings, Slot, Standing, Team, Tournament } from "./types";
+
+export type Viewer = {
+  userId: string;
+  profile: Profile;
+  isAdmin: boolean;
+  teamId: string | null;
+  isCaptain: boolean;
+  unread: number;
+};
+
+/** Utilisateur connecté (ou null), lu une seule fois par requête. */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+  const [{ data: profile }, { data: member }, { count }] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", userId).maybeSingle<Profile>(),
+    supabase.from("team_members").select("team_id, teams(captain_id)").eq("profile_id", userId).maybeSingle(),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null),
+  ]);
+  if (!profile) return null;
+  const team = member?.teams as unknown as { captain_id: string | null } | null;
+  return {
+    userId,
+    profile,
+    isAdmin: profile.role === "admin" && profile.is_active,
+    teamId: member?.team_id ?? null,
+    isCaptain: team?.captain_id === userId,
+    unread: count ?? 0,
+  };
+});
+
+export async function requireViewer(next = "/espace") {
+  const v = await getViewer();
+  if (!v) redirect(`/connexion?suite=${encodeURIComponent(next)}`);
+  return v;
+}
+
+export async function requireAdmin() {
+  const v = await requireViewer("/admin");
+  if (!v.isAdmin) redirect("/espace");
+  return v;
+}
+
+/** Tournoi courant : le plus récent non terminé, sinon le dernier (même règle que la base). */
+export const getTournament = cache(async (): Promise<{ tournament: Tournament; settings: Settings } | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("tournaments")
+    .select("*, tournament_settings(*)")
+    .order("status", { ascending: true }) // tri affiné ci-dessous
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (!data?.length) return null;
+  const pick = data.find((t) => t.status !== "finished") ?? data.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const { tournament_settings, ...tournament } = pick;
+  const settings = (Array.isArray(tournament_settings) ? tournament_settings[0] : tournament_settings) as Settings;
+  return { tournament: tournament as Tournament, settings };
+});
+
+export const getTeams = cache(async (): Promise<Map<string, Team>> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("teams").select("*");
+  return new Map((data ?? []).map((t: Team) => [t.id, t]));
+});
+
+export const getAgencies = cache(async (): Promise<Agency[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("agencies").select("*").order("name");
+  return data ?? [];
+});
+
+export async function getMatches(tournamentId: string): Promise<Match[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("matches").select("*").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false });
+  return data ?? [];
+}
+
+/** Prochain moment clé à afficher dans le minuteur. */
+export function nextMilestone(t: Tournament, matches: Match[] = []): { at: string; label: string } | null {
+  const now = Date.now();
+  const future = (iso: string | null) => iso && new Date(iso).getTime() > now;
+  if (t.status === "upcoming" && future(t.registration_opens_at)) return { at: t.registration_opens_at!, label: "Ouverture des inscriptions" };
+  if (t.status === "registration_open" && future(t.registration_closes_at)) return { at: t.registration_closes_at!, label: "Clôture des inscriptions" };
+  if (["registration_closed", "preparation", "upcoming", "registration_open"].includes(t.status) && future(t.starts_at))
+    return { at: t.starts_at!, label: "Coup d'envoi du tournoi" };
+  if (t.status === "in_progress") {
+    const next = matches.filter((m) => m.status === "scheduled" && future(m.scheduled_at)).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
+    if (next) return { at: next.scheduled_at!, label: "Prochain match" };
+  }
+  return null;
+}
+
+export type Board = {
+  groups: Group[];
+  standings: Standing[];
+  rounds: Round[];
+  slots: Slot[];
+  matches: Match[];
+  registrations: Registration[];
+};
+
+/** Tout ce qui décrit la compétition d'un tournoi (lecture publique). */
+export const getBoard = cache(async (tournamentId: string): Promise<Board> => {
+  const supabase = await createClient();
+  const [g, s, r, b, m, reg] = await Promise.all([
+    supabase.from("groups").select("*").eq("tournament_id", tournamentId).order("position"),
+    supabase.from("standings").select("*").eq("tournament_id", tournamentId).order("rank"),
+    supabase.from("tournament_rounds").select("*").eq("tournament_id", tournamentId).order("phase").order("number"),
+    supabase.from("bracket_slots").select("*").eq("tournament_id", tournamentId).order("position"),
+    supabase.from("matches").select("*").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false }),
+    supabase.from("tournament_registrations").select("*").eq("tournament_id", tournamentId).order("created_at"),
+  ]);
+  return {
+    groups: g.data ?? [], standings: s.data ?? [], rounds: r.data ?? [], slots: b.data ?? [],
+    matches: m.data ?? [], registrations: reg.data ?? [],
+  };
+});
+
+/** Libellé d'un match : « Poule A · Journée 2 » ou « Demi-finales ». */
+export function matchLabel(m: Match, board: Pick<Board, "groups" | "rounds" | "slots">) {
+  const round = board.rounds.find((r) => r.id === m.round_id);
+  if (m.phase === "groups") {
+    const g = board.groups.find((x) => x.id === m.group_id);
+    return [g?.name, round?.name].filter(Boolean).join(" · ");
+  }
+  const slot = board.slots.find((s) => s.match_id === m.id);
+  return slot?.is_third_place ? "Match pour la 3e place" : round?.name ?? "Playoffs";
+}
+
+export type RosterEntry = { profile_id: string; role: "starter" | "substitute"; steam_name: string; joined_at: string };
+
+/** Effectifs publics (pseudonymes Steam uniquement). */
+export const getRosters = cache(async (): Promise<Map<string, RosterEntry[]>> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("team_members").select("team_id, profile_id, role, joined_at, profiles(steam_name)").order("joined_at");
+  const out = new Map<string, RosterEntry[]>();
+  for (const r of data ?? []) {
+    const p = r.profiles as unknown as { steam_name: string } | null;
+    const list = out.get(r.team_id) ?? [];
+    list.push({ profile_id: r.profile_id, role: r.role, steam_name: p?.steam_name ?? "Joueur", joined_at: r.joined_at });
+    out.set(r.team_id, list);
+  }
+  return out;
+});
+
+/** Dernière version publiée du règlement. */
+export async function getPublishedRules(tournamentId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("rules").select("*").eq("tournament_id", tournamentId).eq("status", "published")
+    .order("version", { ascending: false }).limit(1).maybeSingle<Rules>();
+  return data;
+}

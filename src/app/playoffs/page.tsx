@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { GitFork } from "lucide-react";
+import { Bracket } from "@/components/competition";
+import { NoTournament } from "@/components/none";
+import { Empty, PageHeader } from "@/components/ui";
+import { getBoard, getTeams, getTournament } from "@/lib/data";
+import { FORMAT } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Playoffs" };
+
+export default async function PlayoffsPage() {
+  const current = await getTournament();
+  if (!current) return <><PageHeader eyebrow="Phase finale" title="Playoffs" /><NoTournament /></>;
+  const [board, teams] = await Promise.all([getBoard(current.tournament.id), getTeams()]);
+  const s = current.settings;
+  return (
+    <>
+      <PageHeader eyebrow="Phase finale" title="Playoffs">
+        Élimination directe en {FORMAT[s.playoff_format]}, finale en {FORMAT[s.final_format]}. Le vainqueur de chaque match avance automatiquement dès que le résultat est confirmé.
+      </PageHeader>
+      {board.slots.length === 0 ? (
+        <Empty icon={<GitFork className="size-8 rotate-90" />} title="L'arbre n'est pas encore construit">
+          Il sera généré à la fin de la phase de poules, avec les {s.qualifiers_per_group} premières de chaque poule.
+        </Empty>
+      ) : (
+        <Bracket rounds={board.rounds} slots={board.slots} matches={board.matches} teams={teams} />
+      )}
+    </>
+  );
+}

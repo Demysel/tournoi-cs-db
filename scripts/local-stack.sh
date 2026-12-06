@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pile Supabase locale (dev + tests). Usage : scripts/local-stack.sh up|down|reset|migrate|env
 set -euo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/../supabase/local"
 ENV_FILE=.env
 
@@ -55,7 +56,7 @@ case "${1:-up}" in
     echo "Pile locale prête : API http://localhost:54321 · e-mails http://localhost:54324";;
   migrate) migrate;;
   down) docker compose --env-file "$ENV_FILE" down;;
-  reset) docker compose --env-file "$ENV_FILE" down -v; "$0" up;;
+  reset) docker compose --env-file "$ENV_FILE" down -v; "$SELF" up;;
   env) write_app_env;;
   *) echo "usage: $0 up|down|reset|migrate|env"; exit 1;;
 esac
