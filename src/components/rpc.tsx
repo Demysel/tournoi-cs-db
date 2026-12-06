@@ -116,11 +116,11 @@ export function RpcForm({ fn, fields, fixed = {}, submit, success, confirm, clas
   return (
     <form
       ref={formRef}
-      className={cx("grid gap-4 sm:grid-cols-2", className)}
+      className={cx("grid gap-4", className ?? "sm:grid-cols-2")}
       onSubmit={(e) => { e.preventDefault(); if (confirm) dialogRef.current?.showModal(); else send(); }}
     >
       {fields.map((f) => <FieldInput key={f.name} f={f} />)}
-      <div className="flex flex-col gap-3 sm:col-span-2">
+      <div className="flex flex-col gap-3 sm:col-span-full">
         <Feedback state={state} />
         <div><Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "Enregistrement…" : submit}</Button></div>
       </div>
@@ -139,7 +139,7 @@ export function RpcForm({ fn, fields, fixed = {}, submit, success, confirm, clas
 
 function FieldInput({ f }: { f: FieldSpec }) {
   const common = { name: f.name, required: f.required, placeholder: f.placeholder };
-  const wide = f.wide || f.type === "textarea" ? "sm:col-span-2" : "";
+  const wide = f.wide || f.type === "textarea" ? "sm:col-span-full" : "";
   if (f.type === "checkbox") {
     return (
       <label className={cx("flex items-center gap-3 text-sm", wide)}>

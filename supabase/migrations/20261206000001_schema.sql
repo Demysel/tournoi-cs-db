@@ -74,7 +74,8 @@ create table public.teams (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 2 and 40),
   tag text check (tag is null or tag ~ '^[A-Z0-9]{2,6}$'),
-  logo_url text check (logo_url is null or (logo_url ~ '^https://' and char_length(logo_url) <= 500)),
+  -- https uniquement (http accepté pour la pile locale)
+  logo_url text check (logo_url is null or (logo_url ~ '^(https://|http://(localhost|127\.0\.0\.1)[:/])' and char_length(logo_url) <= 500)),
   agency_id uuid references public.agencies (id) on delete set null,
   captain_id uuid references public.profiles (id) on delete set null,
   created_by uuid references public.profiles (id) on delete set null,

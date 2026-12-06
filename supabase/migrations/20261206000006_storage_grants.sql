@@ -15,6 +15,23 @@ create policy evidence_read on storage.objects for select to authenticated
   using (bucket_id = 'match-evidence'
          and (private.is_match_participant(private.try_uuid((storage.foldername(name))[1])) or public.is_admin()));
 
+-- Logos d'équipe : bucket public (affichés sur le site), 1 Mo, images seulement. Chemin : <team_id>/<fichier>.
+-- Dépôt, remplacement et suppression : capitaine de l'équipe ou administration.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('team-logos', 'team-logos', true, 1048576, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do nothing;
+
+create policy logos_read on storage.objects for select to anon, authenticated using (bucket_id = 'team-logos');
+create policy logos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'team-logos' and (public.is_admin() or exists (
+    select 1 from public.teams t where t.id = private.try_uuid((storage.foldername(name))[1]) and t.captain_id = auth.uid())));
+create policy logos_update on storage.objects for update to authenticated
+  using (bucket_id = 'team-logos' and (public.is_admin() or exists (
+    select 1 from public.teams t where t.id = private.try_uuid((storage.foldername(name))[1]) and t.captain_id = auth.uid())));
+create policy logos_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'team-logos' and (public.is_admin() or exists (
+    select 1 from public.teams t where t.id = private.try_uuid((storage.foldername(name))[1]) and t.captain_id = auth.uid())));
+
 -- Fonctions RPC : réservées aux utilisateurs connectés (chaque fonction vérifie ensuite les droits).
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;

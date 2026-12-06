@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Glass, TeamMark, cx } from "@/components/ui";
-import { getBoard, getTeams, matchLabel } from "@/lib/data";
+import { DeclareResult, EvidenceUpload } from "@/components/match-actions";
+import { RpcButton, RpcForm } from "@/components/rpc";
+import { Badge, Glass, Notice, TeamMark, cx } from "@/components/ui";
+import { getBoard, getTeams, getViewer, matchLabel } from "@/lib/data";
 import { FORMAT, displayStatus, formatDateTime, statusTone } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Match } from "@/lib/types";
+import type { Dispute, Match, Proposal, Result, Settings, Team } from "@/lib/types";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/matchs/[id]">): P
 export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
   const m = await getMatch((await params).id);
   if (!m) notFound();
-  const [teams, board] = await Promise.all([getTeams(), getBoard(m.tournament_id)]);
+  const [teams, board, viewer] = await Promise.all([getTeams(), getBoard(m.tournament_id), getViewer()]);
   const a = m.team_a_id ? teams.get(m.team_a_id) : null;
   const b = m.team_b_id ? teams.get(m.team_b_id) : null;
   const done = m.status === "completed" || m.status === "forfeit";
@@ -75,7 +77,171 @@ export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
           </ol>
         </section>
       )}
+
+      {viewer && a && b && (viewer.isAdmin || viewer.teamId === a.id || viewer.teamId === b.id) && (
+        <Backstage m={m} a={a} b={b} myTeam={viewer.teamId === a.id || viewer.teamId === b.id ? viewer.teamId : null} captain={viewer.isCaptain} admin={viewer.isAdmin}
+          deadline={board.rounds.find((r) => r.id === m.round_id)?.deadline ?? null} />
+      )}
     </>
+  );
+}
+
+const DISPUTE_KIND: Record<Dispute["kind"], string> = {
+  result: "Résultat", scheduling: "Planification", no_show: "Absence de l'adversaire", behaviour: "Comportement", other: "Autre",
+};
+const PROPOSAL_STATUS: Record<Proposal["status"], string> = {
+  pending: "En attente", accepted: "Acceptée", rejected: "Refusée", withdrawn: "Retirée", superseded: "Caduque",
+};
+
+/** Coulisses du match : visibles par les deux équipes et l'administration (RLS), actions réservées aux capitaines. */
+async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
+  m: Match; a: Team; b: Team; myTeam: string | null; captain: boolean; admin: boolean; deadline: string | null;
+}) {
+  const supabase = await createClient();
+  const [{ data: props }, { data: results }, { data: disputes }, { data: evidence }, { data: settings }] = await Promise.all([
+    supabase.from("match_scheduling_proposals").select("*").eq("match_id", m.id).order("created_at", { ascending: false }).limit(30),
+    supabase.from("match_results").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
+    supabase.from("match_disputes").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
+    supabase.from("match_evidence").select("*").eq("match_id", m.id).order("created_at"),
+    supabase.from("tournament_settings").select("*").eq("tournament_id", m.tournament_id).maybeSingle<Settings>(),
+  ]);
+  const proposals = (props ?? []) as Proposal[];
+  const pendingResult = ((results ?? []) as Result[]).find((r) => r.status === "pending");
+  const paths = (evidence ?? []).map((e) => e.storage_path as string);
+  const { data: signed } = paths.length ? await supabase.storage.from("match-evidence").createSignedUrls(paths, 600) : { data: [] };
+  const name = (id: string | null) => (id === a.id ? a.name : id === b.id ? b.name : "Organisation");
+  const iCaptain = captain && !!myTeam;
+  const open = !["completed", "forfeit"].includes(m.status);
+  const phaseDeadline = deadline ?? (m.phase === "groups" ? settings?.group_deadline : settings?.playoff_deadline) ?? null;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Glass className="p-6 md:p-8">
+        <h2 className="display mb-1 text-3xl">Planification</h2>
+        <p className="mb-5 text-sm text-dim">{phaseDeadline ? `À jouer avant le ${formatDateTime(phaseDeadline)} (heure de Paris).` : "Heures de Paris."}</p>
+        {proposals.length === 0 && <p className="mb-5 text-sm text-dim">Aucune proposition pour l&apos;instant.</p>}
+        <ul className="mb-6 grid gap-2">
+          {proposals.map((p) => {
+            const theirs = p.team_id !== myTeam;
+            return (
+              <li key={p.id} className={cx("rounded-xl px-4 py-3 ring-1 ring-inset", p.status === "pending" ? "bg-charge/8 ring-charge/30" : "bg-white/[0.03] ring-white/5")}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{p.kind === "postpone" ? "Demande de report" : formatDateTime(p.slot_at)}{p.kind === "postpone" && p.slot_at ? ` → ${formatDateTime(p.slot_at)}` : ""}</span>
+                  <Badge tone={p.status === "accepted" ? "good" : p.status === "pending" ? "accent" : "muted"}>{PROPOSAL_STATUS[p.status]}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-dim">par {name(p.team_id)}{p.message ? ` : « ${p.message} »` : ""}{p.response ? ` — réponse : « ${p.response} »` : ""}</p>
+                {p.status === "pending" && ((iCaptain && theirs) || admin) && (
+                  <div className="mt-3 grid gap-3">
+                    <RpcButton fn="respond_proposal" args={{ p_proposal: p.id, p_accept: true }} label="Accepter" variant="primary" success="Créneau confirmé." />
+                    <RpcForm fn="respond_proposal" fixed={{ p_proposal: p.id, p_accept: false }} submit="Refuser" className="sm:grid-cols-1"
+                      fields={[{ name: "p_comment", label: "Motif du refus (facultatif)", placeholder: "Ex. : indisponibles ce soir-là, proposez jeudi" }]} />
+                  </div>
+                )}
+                {p.status === "pending" && iCaptain && !theirs && (
+                  <div className="mt-3"><RpcButton fn="withdraw_proposal" args={{ p_proposal: p.id }} label="Retirer" variant="ghost" className="h-9 px-3" /></div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {open && iCaptain && ["to_schedule", "proposal_pending", "postponed"].includes(m.status) && (
+          <>
+            <h3 className="mb-3 font-semibold">Proposer un créneau</h3>
+            <RpcForm fn="propose_slot" fixed={{ p_match: m.id }} submit="Proposer" success="Proposition envoyée au capitaine adverse." resetOnSuccess
+              fields={[
+                { name: "p_slot_local", label: "Date et heure (Paris)", type: "datetime-local", required: true },
+                { name: "p_message", label: "Message (facultatif)" },
+              ]} />
+          </>
+        )}
+        {open && iCaptain && m.status === "scheduled" && (
+          <>
+            <h3 className="mb-3 font-semibold">Demander un report</h3>
+            <RpcForm fn="request_postponement" fixed={{ p_match: m.id }} submit="Demander le report" resetOnSuccess
+              success="Demande envoyée : le capitaine adverse ou l'organisation doit l'accepter."
+              fields={[
+                { name: "p_slot_local", label: "Nouvelle date (facultatif)", type: "datetime-local" },
+                { name: "p_message", label: "Motif", required: true },
+              ]} />
+          </>
+        )}
+      </Glass>
+
+      <Glass className="p-6 md:p-8">
+        <h2 className="display mb-5 text-3xl">Résultat</h2>
+        {pendingResult && (
+          <div className="mb-6 grid gap-3">
+            <Notice tone="accent">
+              Déclaré par {name(pendingResult.team_id)} : <strong>{a.name} {pendingResult.score_a} – {pendingResult.score_b} {b.name}</strong>
+              {pendingResult.maps.length > 1 && <> ({pendingResult.maps.map((x) => `${x.a}-${x.b}`).join(", ")})</>}
+              {pendingResult.comment && <span className="mt-1 block text-dim">« {pendingResult.comment} »</span>}
+            </Notice>
+            {iCaptain && pendingResult.team_id !== myTeam && (
+              <>
+                <RpcButton fn="respond_result" args={{ p_result: pendingResult.id, p_confirm: true }} label="Confirmer ce résultat" variant="primary"
+                  confirm="Confirmer ce score ? Le classement sera mis à jour immédiatement." success="Résultat confirmé." />
+                <RpcForm fn="respond_result" fixed={{ p_result: pendingResult.id, p_confirm: false }} submit="Contester" className="sm:grid-cols-1"
+                  confirm="Contester ce résultat ? Le match passera en litige et l'organisation tranchera."
+                  fields={[{ name: "p_comment", label: "Pourquoi contestez-vous ?", type: "textarea", required: true, hint: "5 caractères au moins. Ajoutez une capture si possible." }]} />
+              </>
+            )}
+            {iCaptain && pendingResult.team_id === myTeam && <p className="text-sm text-dim">En attente de confirmation par {name(pendingResult.team_id === a.id ? b.id : a.id)}. Vous pouvez corriger votre déclaration ci-dessous.</p>}
+          </div>
+        )}
+        {m.status === "disputed" && <div className="mb-6"><Notice tone="bad">Match en litige : l&apos;organisation va trancher.</Notice></div>}
+        {open && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
+          <DeclareResult matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} />
+        )}
+        {!open && <p className="text-sm text-dim">Match terminé{m.is_forfeit ? " par forfait" : ""}.</p>}
+
+        <h3 className="mb-3 mt-8 font-semibold">Captures d&apos;écran</h3>
+        {(signed ?? []).length > 0 ? (
+          <ul className="mb-4 grid grid-cols-3 gap-2">
+            {(signed ?? []).map((s, i) => s.signedUrl && (
+              <li key={i}>
+                <a href={s.signedUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-white/10 hover:ring-charge/50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={s.signedUrl} alt={`Capture ${i + 1}`} className="aspect-video w-full object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mb-4 text-sm text-dim">Aucune capture.</p>}
+        {iCaptain && <EvidenceUpload matchId={m.id} resultId={pendingResult?.id} />}
+      </Glass>
+
+      <Glass className="p-6 md:p-8 lg:col-span-2">
+        <h2 className="display mb-4 text-3xl">Signalements</h2>
+        {(disputes ?? []).length === 0 && <p className="mb-5 text-sm text-dim">Aucun signalement.</p>}
+        <ul className="mb-6 grid gap-2">
+          {((disputes ?? []) as Dispute[]).map((d) => (
+            <li key={d.id} className="rounded-xl bg-white/[0.03] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">{DISPUTE_KIND[d.kind]} · par {name(d.team_id)}</span>
+                <Badge tone={d.status === "open" ? "bad" : "muted"}>{d.status === "open" ? "En cours" : d.status === "resolved" ? "Traité" : "Rejeté"}</Badge>
+              </div>
+              <p className="mt-1 whitespace-pre-line text-sm text-dim">{d.reason}</p>
+              {d.resolution && <p className="mt-2 text-sm">Décision : {d.resolution}</p>}
+            </li>
+          ))}
+        </ul>
+        {iCaptain && (
+          <details className="group">
+            <summary className="cursor-pointer text-sm text-charge">Signaler un problème à l&apos;organisation</summary>
+            <div className="mt-4">
+              <RpcForm fn="open_dispute" fixed={{ p_match: m.id }} submit="Envoyer le signalement" resetOnSuccess
+                confirm="Le match sera mis en litige jusqu'à la décision de l'organisation. Envoyer ?"
+                success="Signalement envoyé à l'organisation."
+                fields={[
+                  { name: "p_kind", label: "Type", type: "select", required: true, defaultValue: "other", options: Object.entries(DISPUTE_KIND).map(([value, label]) => ({ value, label })) },
+                  { name: "p_reason", label: "Description", type: "textarea", required: true, hint: "5 caractères au moins." },
+                ]} />
+            </div>
+          </details>
+        )}
+        {admin && <p className="mt-4 text-sm"><Link href={`/admin/matchs?match=${m.id}`} className="text-charge">Gérer ce match dans l&apos;administration →</Link></p>}
+      </Glass>
+    </div>
   );
 }
 

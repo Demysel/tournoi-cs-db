@@ -32,7 +32,7 @@ export default async function EquipePage({ params }: PageProps<"/equipes/[id]">)
 
   return (
     <>
-      <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end">
+      <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-center [&>header]:mb-0">
         <TeamMark name={team.name} logo={team.logo_url} side="a" size={112} />
         <PageHeader eyebrow={agency ? `Agence ${agency.name}` : "Équipe"} title={team.name}>
           <div className="flex flex-wrap gap-2">

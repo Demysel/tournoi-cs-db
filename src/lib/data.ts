@@ -156,3 +156,27 @@ export async function getPublishedRules(tournamentId: string) {
     .order("version", { ascending: false }).limit(1).maybeSingle<Rules>();
   return data;
 }
+
+export type Invitation = { id: string; team_id: string; profile_id: string; status: string; created_at: string; team_name?: string; steam_name?: string };
+
+/** Invitations en attente reçues par l'utilisateur connecté. */
+export async function getMyInvitations(userId: string): Promise<Invitation[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("team_invitations").select("id, team_id, profile_id, status, created_at, teams(name)")
+    .eq("profile_id", userId).eq("status", "pending").order("created_at", { ascending: false });
+  return (data ?? []).map(({ teams, ...i }) => ({ ...i, team_name: (teams as unknown as { name: string } | null)?.name }));
+}
+
+/** Coulisses de l'équipe (membres uniquement, filtré par RLS) : code, invitations envoyées, identités. */
+export async function getTeamBackstage(teamId: string) {
+  const supabase = await createClient();
+  const [code, sent, ids] = await Promise.all([
+    supabase.from("team_invite_codes").select("code").eq("team_id", teamId).maybeSingle(),
+    supabase.from("team_invitations").select("id, team_id, profile_id, status, created_at, profiles!team_invitations_profile_id_fkey(steam_name)")
+      .eq("team_id", teamId).eq("status", "pending").order("created_at"),
+    supabase.from("profile_private").select("id, first_name, last_name, steam_id64"),
+  ]);
+  const invitations: Invitation[] = (sent.data ?? []).map(({ profiles, ...i }) => ({ ...i, steam_name: (profiles as unknown as { steam_name: string } | null)?.steam_name }));
+  const identities = new Map((ids.data ?? []).map((p) => [p.id as string, p as { id: string; first_name: string; last_name: string; steam_id64: string | null }]));
+  return { code: (code.data?.code as string | undefined) ?? null, invitations, identities };
+}

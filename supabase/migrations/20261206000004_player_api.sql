@@ -105,7 +105,7 @@ begin
   select * into v_old from public.teams where id = p_team;
   select * into v_clean from private.clean_team_fields(p_name, p_tag);
   p_logo_url := nullif(btrim(coalesce(p_logo_url, '')), '');
-  if p_logo_url is not null and (p_logo_url !~ '^https://' or char_length(p_logo_url) > 500) then
+  if p_logo_url is not null and (p_logo_url !~ '^(https://|http://(localhost|127\.0\.0\.1)[:/])' or char_length(p_logo_url) > 500) then
     raise exception 'Le logo doit être une adresse https:// valide.';
   end if;
   if private.team_locked(p_team) and (lower(v_clean.p_name) <> lower(v_old.name) or p_agency_id is distinct from v_old.agency_id) then
