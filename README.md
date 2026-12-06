@@ -1,36 +1,150 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tournoi CS2 inter-agences
 
-## Getting Started
+Plateforme du tournoi Counter-Strike 2 organisé par les représentants du personnel :
+comptes, équipes, inscriptions, poules, playoffs, planification des matchs, résultats,
+litiges, règlement versionné, notifications et administration complète.
 
-First, run the development server:
+- **Next.js 16** (App Router, TypeScript strict), **Tailwind 4**, **Motion**, **Lucide**.
+- **Supabase** : PostgreSQL (RLS sur toutes les tables, logique métier dans des fonctions
+  sécurisées), Auth (e-mail + mot de passe), Storage (captures privées, logos publics).
+- **Render** : un service web Node, redéployé à chaque commit.
+
+Les choix et leurs raisons sont dans [DECISIONS.md](DECISIONS.md), l'avancement dans
+[PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Démarrer en local
+
+Prérequis : Node 22 et Docker (avec `docker compose`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run db:start   # pile Supabase locale : Postgres, Auth, API, Storage, e-mails (mailpit)
+npm run db:seed    # données de démonstration fictives (facultatif)
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- `db:start` crée `.env.local` (adresse et clé publique de la pile locale) et applique
+  toutes les migrations. `npm run db:reset` repart d'une base vide.
+- E-mails envoyés en local : <http://localhost:54324>.
+- Comptes de démonstration (`db:seed`) : `admin@demo.test`, `capitaine1@demo.test` …
+  `capitaine10@demo.test`, mot de passe `MotDePasse-123`. Le script refuse toute base
+  autre que `localhost`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test           # tests unitaires
+npm run test:db    # intégration base : droits, RLS, moteur du tournoi (pile locale démarrée)
+npm run build && npm run test:e2e   # parcours complets dans Chromium (bureau + mobile)
+```
 
-## Learn More
+Les tests de la base créent leurs propres comptes et tournois ; pour retrouver la
+démonstration propre ensuite : `npm run db:reset && npm run db:seed`.
+Aucune donnée personnelle réelle n'est utilisée (adresses en `@demo.test` / `@test.local`).
 
-To learn more about Next.js, take a look at the following resources:
+## Mise en production
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+À faire une seule fois, dans cet ordre. Rien de secret ne va dans le dépôt : les valeurs
+se saisissent dans Supabase et Render.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. Supabase
 
-## Deploy on Vercel
+1. **Projet** : l'offre gratuite autorise 2 projets actifs par organisation. Choisir
+   l'organisation, puis créer le projet (région Europe, par exemple Paris ou Francfort).
+   Noter le mot de passe de la base dans un gestionnaire de mots de passe.
+2. **Migrations** : dans *SQL Editor*, exécuter un par un, dans l'ordre, les fichiers de
+   `supabase/migrations/` (de `…0001_schema.sql` à `…0006_storage_grants.sql`).
+   Avec la CLI Supabase, `supabase link` puis `supabase db push` fait la même chose.
+3. **Adresses** (*Authentication → URL Configuration*) :
+   - *Site URL* : l'adresse Render du site, par exemple `https://tournoi-cs2.onrender.com`.
+   - *Redirect URLs* : la même adresse suivie de `/**`.
+4. **Modèles d'e-mail** (*Authentication → Email*) : remplacer le contenu de
+   *Confirm signup* par `supabase/templates/confirmation.html` et celui de
+   *Reset Password* par `supabase/templates/recovery.html`. Les liens passent par
+   `/auth/confirm` (vérification côté serveur, fonctionne sur un autre appareil).
+5. **Mot de passe** (*Authentication → Sign In / Providers → Email*) : longueur minimale
+   **8** (la même règle que les formulaires du site). Laisser *Confirm email* activé.
+6. **SMTP** (*Authentication → SMTP*) : **indispensable avant d'ouvrir aux salariés**.
+   Sans SMTP personnalisé, Supabase n'envoie qu'aux membres de l'équipe Supabase, avec
+   un très petit nombre d'e-mails par heure. Renseigner l'hôte, le port, l'identifiant,
+   le mot de passe et l'adresse d'expéditeur fournis par le service choisi (Brevo, par
+   exemple). La limite démarre alors à 30 e-mails par heure : l'ajuster dans
+   *Authentication → Rate Limits* selon le nombre d'inscrits attendus.
+7. **Clés** (*Project Settings → API Keys*) : relever l'adresse du projet et la clé
+   publique (*publishable*, `sb_publishable_…`). **Ne jamais utiliser la clé secrète ou
+   `service_role`** : l'application n'en a pas besoin.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. Render
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+*New → Web Service*, dépôt GitHub du projet, puis :
+
+| Réglage | Valeur |
+|---|---|
+| Branche | celle à mettre en production (par exemple `main`) |
+| Région | Frankfurt |
+| Runtime | Node |
+| Build Command | `npm ci && npm run build` |
+| Start Command | `npm start` |
+| Offre | Free |
+| Auto-Deploy | activé (redéploiement à chaque commit) |
+
+Variables d'environnement (onglet *Environment*, aussi lues pendant la compilation) :
+
+| Variable | Valeur |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | adresse du projet Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | clé publique (`sb_publishable_…`) |
+
+Le projet demande Node 20.9 ou plus (`engines` de `package.json`) : vérifier la version
+affichée dans le journal de compilation. Si Render en prend une plus ancienne, ajouter la
+variable `NODE_VERSION=22`.
+Les variables `NEXT_PUBLIC_…` sont figées à la compilation : après les avoir changées,
+relancer un déploiement.
+
+### 3. Premier administrateur
+
+1. S'inscrire sur le site et confirmer son adresse.
+2. Dans Supabase, *SQL Editor*, en remplaçant l'adresse :
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'votre.adresse@exemple.fr');
+```
+
+Ensuite, les administrateurs se nomment entre eux depuis *Administration → Joueurs*.
+Cette requête n'est jamais enregistrée dans le dépôt.
+
+### 4. Vérifications après mise en ligne
+
+- Inscription d'un compte de test : l'e-mail arrive, le lien confirme le compte.
+- Mot de passe oublié : le lien ouvre la page de nouveau mot de passe.
+- Administration : créer le tournoi, ajouter les agences, publier le règlement.
+
+### Bon à savoir (offres gratuites)
+
+- Render gratuit s'endort après environ 15 minutes sans visite (réveil en 30 à 60 s).
+- Supabase gratuit met en pause un projet sans activité pendant une semaine.
+
+## Variables d'environnement
+
+Documentées dans [.env.example](.env.example). En local, `npm run db:start` les génère ;
+en production, elles se règlent dans Render.
+
+## Organisation du dépôt
+
+```
+src/app/           pages (publiques, /espace joueur et capitaine, /admin)
+src/components/    composants (interface « verre », formulaires d'action, tableaux)
+src/lib/           accès aux données, formats (heure de Paris), calculs de série
+supabase/migrations/  schéma, sécurité (RLS), moteur du tournoi, API joueurs et admin, stockage
+supabase/templates/   modèles des e-mails d'authentification
+supabase/local/       pile Supabase locale pour le développement et les tests
+tests/db/          tests d'intégration de la base
+tests/e2e/         parcours Playwright
+scripts/           pile locale et données de démonstration
+```
+
+## Polices
+
+Saira, Instrument Sans et JetBrains Mono, hébergées dans `src/app/fonts`, sous licence
+SIL Open Font License 1.1 (aucun appel à Google Fonts).

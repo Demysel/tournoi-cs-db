@@ -22,6 +22,10 @@ représentants du personnel en décident autrement.
 | A12 | **Captures d'écran dans un bucket Supabase Storage privé** (`match-evidence`, 5 Mo, PNG/JPEG/WebP), chemin `<match>/<fichier>`. Dépôt : capitaines du match ; lecture : membres des deux équipes et administration (liens signés temporaires). | Preuves jamais publiques. |
 | A13 | Tests : **Vitest** (unitaires + intégration contre une vraie pile Supabase locale : Postgres, Auth, PostgREST, Storage via `supabase/local/docker-compose.yml`) et **Playwright** (parcours). | Les règles de sécurité (RLS, fonctions) sont testées dans les conditions réelles. |
 | A15 | **Jeu de démonstration local** (`npm run db:seed`, données fictives) réservé à la pile locale : le script refuse toute autre adresse que `localhost`. Le site de production ne contient jamais de données inventées. | Vérifier l'affichage et les parcours sans toucher à la production. |
+| A16 | **Pas de fichier Blueprint Render** (`render.yaml`) : le service se crée une fois dans le tableau de bord (réglages dans le README). | Un seul service, aucun gain à le décrire en fichier ; le redéploiement à chaque commit est le comportement par défaut de Render. |
+| A17 | **Logos d'équipe dans un bucket public** (`team-logos`, 1 Mo, PNG/JPEG/WebP), chemin `<équipe>/…` ; dépôt et suppression : capitaine de l'équipe ou administration. | Un logo est public par nature ; les captures de match restent privées (A12). |
+| A18 | **Confirmation des actions par un message flottant** (toast) ; les erreurs restent affichées à côté du bouton ou du formulaire. | Après une action, le bouton disparaît souvent (inscription validée, match planifié) : le message doit survivre à la mise à jour de la page. |
+| A19 | La pile locale passe par une passerelle nginx avec en-têtes CORS (comme la passerelle de Supabase hébergé). | Le navigateur appelle l'API Supabase depuis une autre origine (`localhost:3000` → `localhost:54321`). |
 | A14 | Migrations SQL versionnées dans `supabase/migrations/` (format compatible Supabase CLI). | Rejouables à l'identique en local et en production. |
 
 ## Fonctionnel

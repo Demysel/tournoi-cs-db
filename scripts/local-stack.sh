@@ -36,7 +36,6 @@ write_app_env() {
 # Généré par scripts/local-stack.sh — pile locale uniquement
 NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
 SUPABASE_SERVICE_ROLE_KEY_TESTS_ONLY=$SERVICE_ROLE_KEY
 LOCAL_DB_URL=postgres://postgres:$POSTGRES_PASSWORD@localhost:54322/postgres
 MAILPIT_URL=http://localhost:54324
