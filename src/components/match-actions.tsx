@@ -19,8 +19,9 @@ export function seriesOutcome(format: MatchFormat, maps: MapScore[]) {
   return { winner: a > b ? ("a" as const) : ("b" as const), score: format === "bo1" ? [maps[0].a, maps[0].b] : [a, b] };
 }
 
-export function DeclareResult({ matchId, format, teamA, teamB, previous }: {
+export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }: {
   matchId: string; format: MatchFormat; teamA: string; teamB: string; previous?: MapScore[];
+  admin?: boolean; // saisie par l'administration : appliquée directement (admin_set_result)
 }) {
   const need = Math.ceil(MAPS[format] / 2);
   const [maps, setMaps] = useState<{ map: string; a: string; b: string }[]>(
@@ -36,7 +37,11 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous }: {
   return (
     <form
       className="grid gap-4"
-      onSubmit={(e) => { e.preventDefault(); run("declare_result", { p_match: matchId, p_maps: parsed, p_comment: comment.trim() || null }, "Résultat envoyé : l'équipe adverse doit le confirmer."); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (admin) run("admin_set_result", { p_match: matchId, p_maps: parsed, p_note: comment.trim() || null }, "Résultat enregistré : classement et arbre mis à jour.");
+        else run("declare_result", { p_match: matchId, p_maps: parsed, p_comment: comment.trim() || null }, "Résultat envoyé : l'équipe adverse doit le confirmer.");
+      }}
     >
       <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-2 text-sm">
         <span className="eyebrow">Carte</span>
@@ -60,9 +65,9 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous }: {
         {!outcome ? "Saisissez les manches de chaque carte." : outcome.error ? outcome.error
           : <>Vainqueur : <strong>{outcome.winner === "a" ? teamA : teamB}</strong> ({outcome.score![0]}–{outcome.score![1]}{format === "bo1" ? " en manches" : " en cartes"})</>}
       </p>
-      <Textarea placeholder="Commentaire (facultatif)" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={2} />
+      <Textarea placeholder={admin ? "Motif de la décision (facultatif, inscrit au journal)" : "Commentaire (facultatif)"} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={2} />
       <Feedback state={state} />
-      <div><Button type="submit" disabled={pending || !outcome?.winner}>{previous ? "Corriger le résultat" : "Déclarer le résultat"}</Button></div>
+      <div><Button type="submit" disabled={pending || !outcome?.winner}>{admin ? "Enregistrer le résultat officiel" : previous ? "Corriger le résultat" : "Déclarer le résultat"}</Button></div>
     </form>
   );
 }

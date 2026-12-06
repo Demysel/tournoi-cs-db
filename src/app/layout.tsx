@@ -4,6 +4,7 @@ import Link from "next/link";
 import "./globals.css";
 import { Nav, Logo } from "@/components/nav";
 import { getViewer } from "@/lib/data";
+import { Toaster } from "@/components/rpc";
 
 const saira = localFont({ src: "./fonts/saira.woff2", variable: "--font-saira", weight: "100 900", display: "swap", declarations: [{ prop: "font-stretch", value: "50% 125%" }] });
 const instrument = localFont({ src: "./fonts/instrument-sans.woff2", variable: "--font-instrument", weight: "400 700", display: "swap" });
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-bad">Votre compte est désactivé : vous pouvez consulter le site mais plus agir. Contactez l&apos;organisation.</p>
         )}
         <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-10 md:px-6 md:pt-16">{children}</main>
+        <Toaster />
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between md:px-6">
             <div className="flex items-center gap-3">

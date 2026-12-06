@@ -19,7 +19,6 @@ export default async function ConnexionPage({ searchParams }: PageProps<"/connex
   return (
     <AuthShell eyebrow="Mon espace" title="Connexion">
       {err && <div className="mb-5"><Notice tone="bad">{err}</Notice></div>}
-      {sp.confirme === "1" && <div className="mb-5"><Notice tone="good">Adresse e-mail confirmée : vous pouvez vous connecter.</Notice></div>}
       <LoginForm next={suite} />
     </AuthShell>
   );

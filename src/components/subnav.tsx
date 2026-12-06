@@ -9,7 +9,7 @@ export function SubNav({ items, label }: { items: { href: string; label: string;
   const root = items[0]?.href;
   return (
     <nav aria-label={label} className="-mx-4 mb-10 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <ul className="glass inline-flex min-w-max gap-1 !rounded-full p-1">
+      <ul className="glass inline-flex min-w-max gap-1 !rounded-[1.6rem] p-1 lg:min-w-0 lg:flex-wrap">
         {items.map((it) => {
           const active = it.href === root ? path === root : path.startsWith(it.href);
           return (

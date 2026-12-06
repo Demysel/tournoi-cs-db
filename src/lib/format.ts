@@ -65,3 +65,6 @@ export function statusTone(status: MatchStatus): Tone {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** Instant passé ? (calcul hors rendu React) */
+export const isPast = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() < Date.now();

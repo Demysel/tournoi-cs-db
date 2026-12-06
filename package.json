@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run src",
     "test:db": "vitest run tests/db",
-    "test:e2e": "playwright test --trace off",
+    "test:e2e": "playwright test",
     "db:start": "scripts/local-stack.sh up",
     "db:stop": "scripts/local-stack.sh down",
     "db:reset": "scripts/local-stack.sh reset",

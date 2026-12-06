@@ -53,11 +53,10 @@ export const getTournament = cache(async (): Promise<{ tournament: Tournament; s
   const { data } = await supabase
     .from("tournaments")
     .select("*, tournament_settings(*)")
-    .order("status", { ascending: true }) // tri affiné ci-dessous
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(50);
   if (!data?.length) return null;
-  const pick = data.find((t) => t.status !== "finished") ?? data.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const pick = data.find((t) => t.status !== "finished") ?? data[0];
   const { tournament_settings, ...tournament } = pick;
   const settings = (Array.isArray(tournament_settings) ? tournament_settings[0] : tournament_settings) as Settings;
   return { tournament: tournament as Tournament, settings };

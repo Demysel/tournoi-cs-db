@@ -21,6 +21,7 @@ export function useRpc() {
       return undefined;
     }
     setState({ success });
+    if (success) toast(success);
     startTransition(() => router.refresh());
     return (data ?? true) as T;
   }
@@ -35,10 +36,36 @@ export function friendly(message: string) {
   return message;
 }
 
+/** Erreur affichée à côté du formulaire ; les succès passent par un toast (le bouton peut disparaître après l'action). */
 export function Feedback({ state }: { state: RpcState }) {
-  if (state.error) return <Notice tone="bad">{state.error}</Notice>;
-  if (state.success) return <Notice tone="good">{state.success}</Notice>;
-  return null;
+  return state.error ? <Notice tone="bad">{state.error}</Notice> : null;
+}
+
+/** Message de confirmation visible quelques secondes, quel que soit l'endroit de la page. */
+export function toast(message: string) {
+  window.dispatchEvent(new CustomEvent("app-toast", { detail: message }));
+}
+
+export function Toaster() {
+  const [items, setItems] = useState<{ id: number; text: string }[]>([]);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = Date.now() + Math.random();
+      setItems((x) => [...x, { id, text: (e as CustomEvent<string>).detail }]);
+      setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 4500);
+    };
+    window.addEventListener("app-toast", on);
+    return () => window.removeEventListener("app-toast", on);
+  }, []);
+  return (
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex flex-col items-center gap-2 px-4">
+      {items.map((i) => (
+        <p key={i.id} className="glass pointer-events-auto flex items-center gap-2 !rounded-full border-good/40 px-5 py-3 text-sm shadow-2xl">
+          <span className="size-2 rounded-full bg-good" aria-hidden />{i.text}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 /** Boîte de confirmation native (accessible, fermable avec Échap). */
