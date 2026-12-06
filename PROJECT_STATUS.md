@@ -39,11 +39,13 @@ _Mis à jour à chaque étape importante._
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
   les fonctions sécurisées appelables par les connectés (chaque fonction vérifie les droits)
   et `is_admin()` par les visiteurs (utilisée par les règles de lecture).
+- **Render** : service gratuit `tournoi-cs2` (Francfort), branche `main`, redéployé à
+  chaque commit : <https://tournoi-cs2.onrender.com>.
 
 ## Reste à faire (de votre côté)
 
-- Créer le service Render, régler *Authentication* dans Supabase (README, étapes 3 à 6),
-  puis nommer le premier administrateur.
+- Régler *Authentication* dans Supabase (README, étapes 3 à 6), puis nommer le premier
+  administrateur.
 - Configurer un SMTP avant d'ouvrir les inscriptions aux salariés.
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
