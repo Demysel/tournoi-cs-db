@@ -1,0 +1,7 @@
+<div style="font-family:Arial,sans-serif;background:#07080b;color:#f5f5f7;padding:32px">
+  <h2 style="margin:0 0 16px">Réinitialisation du mot de passe</h2>
+  <p>Cliquez sur le bouton pour choisir un nouveau mot de passe (lien valable 1 heure) :</p>
+  <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reinitialiser"
+        style="display:inline-block;background:#ff5b1f;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Choisir un nouveau mot de passe</a></p>
+  <p style="color:#9a9aa5;font-size:13px">Si vous n'avez rien demandé, ignorez ce message : votre mot de passe reste inchangé.</p>
+</div>

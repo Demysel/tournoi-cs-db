@@ -1,0 +1,59 @@
+# Décisions techniques et fonctionnelles
+
+Chaque décision indique sa raison. Celles marquées **[À VALIDER]** sont des choix métier
+pris par défaut pour avancer : elles se changent facilement (souvent un réglage) si les
+représentants du personnel en décident autrement.
+
+## Architecture
+
+| # | Décision | Raison |
+|---|----------|--------|
+| A1 | **Next.js 16 (App Router) + TypeScript strict**, un seul service Render (`next start`). | Front et back dans le même dépôt, rendu serveur, Server Actions pour les mutations. |
+| A2 | **Toute la logique métier sensible est dans PostgreSQL** (fonctions `SECURITY DEFINER`, schéma `private` non exposé). Le navigateur et les Server Actions appellent ces fonctions par RPC avec la session de l'utilisateur. | Les droits sont vérifiés au plus près des données, de façon atomique (une fonction = une transaction). Impossible de contourner une règle en appelant l'API directement. |
+| A3 | **RLS activée sur toutes les tables ; aucune écriture directe** (`insert/update/delete` révoqués pour `anon` et `authenticated`). Les lectures sont filtrées par des politiques. | Un joueur ne peut modifier ni un résultat, ni un classement, ni son rôle, même avec un client modifié. |
+| A4 | **Aucune clé `service_role` dans l'application.** Même la suppression de compte passe par une fonction SQL. | Rien de secret à fuir côté serveur web ; la clé publique (anon / publishable) suffit. |
+| A5 | **Le classement est une table recalculée entièrement** (`private.refresh_group_standings`) à chaque résultat validé, à partir des seuls matchs terminés. | Pas de valeur « incrémentée » qui pourrait dériver ; recalcul idempotent. |
+| A6 | Connexion, inscription et mot de passe oublié sont faits **depuis le navigateur** (client Supabase), la session est stockée en cookies (`@supabase/ssr`) et lue par le serveur. | Les limites anti-force-brute de Supabase Auth s'appliquent par adresse IP de l'utilisateur, et non par l'IP unique du serveur Render. |
+| A7 | Lien de confirmation et de réinitialisation : modèle d'e-mail **`token_hash` → `/auth/confirm`** (vérification côté serveur). | Fonctionne même si le lien est ouvert sur un autre appareil que celui de l'inscription. |
+| A8 | **Heure de Paris** : les dates saisies sont envoyées en heure locale sans fuseau et converties par PostgreSQL (`at time zone 'Europe/Paris'`), affichage avec `Intl` en `Europe/Paris`. | Changements d'heure gérés par la base de fuseaux de PostgreSQL, pas par du code maison. |
+| A9 | `cacheComponents` (nouveau modèle de cache Next 16) **désactivé** : rendu dynamique. | Presque toutes les pages dépendent de la session ou de données qui changent à chaque résultat. Simplicité et données toujours fraîches. |
+| A10 | **Polices auto-hébergées** (Fontsource : Inter, Space Grotesk), aucune requête vers Google Fonts. | RGPD (pas de transfert d'IP à un tiers) et build sans réseau. |
+| A11 | Composants maison sur Tailwind 4 plutôt que shadcn/ui. | Quelques composants suffisent (verre, boutons, champs, dialogues natifs `<dialog>`) ; moins de dépendances. |
+| A12 | **Captures d'écran dans un bucket Supabase Storage privé** (`match-evidence`, 5 Mo, PNG/JPEG/WebP), chemin `<match>/<fichier>`. Dépôt : capitaines du match ; lecture : membres des deux équipes et administration (liens signés temporaires). | Preuves jamais publiques. |
+| A13 | Tests : **Vitest** (unitaires + intégration contre une vraie pile Supabase locale : Postgres, Auth, PostgREST, Storage via `supabase/local/docker-compose.yml`) et **Playwright** (parcours). | Les règles de sécurité (RLS, fonctions) sont testées dans les conditions réelles. |
+| A14 | Migrations SQL versionnées dans `supabase/migrations/` (format compatible Supabase CLI). | Rejouables à l'identique en local et en production. |
+
+## Fonctionnel
+
+| # | Décision | Raison / incohérence levée |
+|---|----------|------------------|
+| F1 | **Deux rôles globaux : joueur et administrateur.** « Capitaine » n'est pas un rôle global mais une fonction dans une équipe (`teams.captain_id`). | Le cahier des charges liste trois rôles, mais un capitaine l'est *d'une équipe* : il peut changer en cours de route. Les droits de capitaine sont vérifiés équipe par équipe. |
+| F2 | Les **équipes sont durables** (réutilisables d'une édition à l'autre) et s'inscrivent à un tournoi. **Un joueur appartient à une seule équipe à la fois.** | Règle plus simple et plus stricte que « une seule équipe inscrite par tournoi » ; elle la garantit par une contrainte d'unicité. |
+| F3 | **Composition et nom figés à la clôture des inscriptions** pour une équipe inscrite ; seule l'administration peut ensuite ajouter/retirer un joueur. Le capitaine garde la main sur titulaires / remplaçants. | Évite les changements d'effectif en cours de compétition sans contrôle. |
+| F4 | Inscription au tournoi : **5 titulaires exactement**, remplaçants ≤ réglage (2 par défaut), agence de l'équipe renseignée, **acceptation de la dernière version publiée du règlement par le capitaine**, puis **validation par l'administration**. | Conforme au cahier des charges ; l'acceptation est horodatée (`rule_acceptances`). |
+| F5 | **[À VALIDER] Équipes multi-agences autorisées par défaut** (réglage « Tous les joueurs de la même agence » désactivé). | Les petites agences n'ont pas toujours 5 joueurs. Réglage par tournoi : `require_same_agency`, et `max_teams_per_agency`. |
+| F6 | **Le vainqueur est déduit des scores**, il n'est pas saisi séparément. | Évite une déclaration contradictoire (« vainqueur A » avec un score favorable à B). Le formulaire affiche le vainqueur calculé avant validation. |
+| F7 | **Score saisi carte par carte** (nom de carte facultatif). BO1 : le score affiché est en manches (13–9) ; BO3/BO5 : en cartes gagnées (2–1). La différence de manches utilise toujours le total des manches. | Rend la « différence de manches » calculable quel que soit le format. |
+| F8 | Égalité interdite sur une carte (prolongations). Pas de contrôle strict du format MR12 (13 manches) pour laisser l'organisation libre de ses réglages serveur. | — |
+| F9 | **Forfait = victoire 13–0 sur chaque carte nécessaire** (score réglable). Une équipe retirée en cours de tournoi perd ses matchs restants par forfait. | — |
+| F10 | Départage en poule : **points → confrontations directes** (mini-classement entre équipes à égalité de points) **→ différence de manches → manches gagnées → départage manuel** fixé par l'administration (ex. après un match d'appui). | Le cahier des charges ne dit pas quoi faire en cas d'égalité parfaite. |
+| F11 | **Répartition des poules** : proposition automatique (taille cible réglable, 4 par défaut ; tailles qui diffèrent d'au plus 1 ; équipes d'une même agence réparties dans des poules différentes quand c'est possible), bouton « mélanger », modification manuelle, puis lancement. Après lancement, déplacement possible tant qu'aucun résultat n'existe dans les poules concernées (matchs régénérés). | — |
+| F12 | Poules en **aller simple** (chaque équipe rencontre une fois chaque autre), regroupées en « journées » (méthode du cercle ; une équipe exemptée par journée si nombre impair). | — |
+| F13 | **Phase finale** : qualifiés = `qualifiers_per_group` par poule (2 par défaut). Têtes de série : 1ers de poule, puis 2es…, classés entre eux par points, différence, manches ; appariement classique (1 contre dernier). L'administration peut réordonner avant de générer. | — |
+| F14 | **Nombre de qualifiés non puissance de 2 : exemptions (BYE) pour les meilleures têtes de série.** Le premier tour avec exemptions joue le rôle de la « phase de qualification complémentaire ». | Les deux options du cahier des charges reviennent au même tableau ; l'exemption est automatique. |
+| F15 | L'arbre ne se génère qu'une fois **tous les matchs de poule terminés** (option « forcer » pour l'administration). | — |
+| F16 | **Planification symétrique** : les deux capitaines peuvent proposer jusqu'à 5 créneaux en attente ; le créneau doit être futur et avant la date limite (du tour, sinon de la phase). L'acceptation rend les autres propositions caduques. Un report (avec ou sans nouvelle date) s'accepte par le capitaine adverse **ou par un administrateur**. | Le cahier des charges décrit A qui propose et B qui répond, puis « B peut proposer une autre date » : la symétrie couvre les deux. |
+| F17 | Statut « En cours » : affiché automatiquement quand l'heure du match confirmé est passée et qu'aucun résultat n'est déclaré ; l'administration peut aussi le fixer. | Pas de serveur de jeu connecté pour savoir qu'un match a démarré. |
+| F18 | Tout **signalement** à l'administration met le match en « Litige » jusqu'à sa décision ; un résultat contesté n'est jamais appliqué au classement. | — |
+| F19 | **Données personnelles** : public = pseudonyme Steam, agence, équipe. Nom, prénom et SteamID64 : visibles par la personne, ses coéquipiers et l'administration. E-mail : personne et administration. **[À VALIDER]** Le capitaine adverse ne voit pas les noms réels. | Minimisation (RGPD). |
+| F20 | **Suppression de compte en libre-service**, refusée tant que l'équipe est engagée dans un tournoi en cours (sinon l'effectif deviendrait incomplet) ; les résultats restent attachés aux équipes, jamais aux personnes. Désactivation par l'administration = blocage de toute action. | Droit à l'effacement sans casser l'historique sportif. |
+| F21 | **[À VALIDER] Durée de conservation** affichée : jusqu'à la fin de l'édition + 12 mois, puis suppression des comptes inactifs. | À confirmer par le CSE / le DPO. |
+| F22 | Notifications **dans le site uniquement** pour l'instant (cloche + page). Envoi d'e-mails de notification : phase ultérieure. | Cahier des charges. |
+| F23 | Règlement : sections modifiables, brouillon puis **publication versionnée** (date de publication affichée) ; chaque publication notifie tous les joueurs. Modèle de règlement fourni à adapter. | — |
+| F24 | Le premier administrateur est nommé **par SQL dans Supabase** (procédure dans le README) ; ensuite, les administrateurs se nomment entre eux. Il reste toujours au moins un administrateur. | Aucune route ne permet de devenir administrateur sans l'être déjà. |
+
+## Points d'infrastructure à connaître
+
+- **Supabase gratuit = 2 projets actifs par organisation.** L'organisation en a déjà deux actifs : il faut en mettre un en pause, ou passer à une offre payante, pour créer le projet du tournoi (voir README).
+- **E-mails d'authentification** : le service d'e-mail intégré à Supabase n'envoie qu'aux membres de l'équipe Supabase et quelques messages par heure. **Un SMTP personnalisé est indispensable avant d'ouvrir aux salariés** (ex. Brevo, déjà utilisé pour un autre projet).
+- **Render gratuit** : le service s'endort après 15 min sans visite (réveil 30 à 60 s). Une tâche `pg_cron` dans Supabase peut le garder éveillé en journée (comme pour Récap Corridor).
