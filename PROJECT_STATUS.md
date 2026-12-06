@@ -33,11 +33,17 @@ _Mis à jour à chaque étape importante._
       finale compris) ;
     - affichage mobile.
 
+## Mise en production
+
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 6 migrations appliquées.
+  Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
+  les fonctions sécurisées appelables par les connectés (chaque fonction vérifie les droits)
+  et `is_admin()` par les visiteurs (utilisée par les règles de lecture).
+
 ## Reste à faire (de votre côté)
 
-- Créer le projet Supabase et le service Render, puis nommer le premier administrateur
-  (README, « Mise en production »). Je peux le faire avec vous une fois l'organisation
-  Supabase choisie.
+- Créer le service Render, régler *Authentication* dans Supabase (README, étapes 3 à 6),
+  puis nommer le premier administrateur.
 - Configurer un SMTP avant d'ouvrir les inscriptions aux salariés.
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
