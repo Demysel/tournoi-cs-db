@@ -44,10 +44,8 @@ _Mis à jour à chaque étape importante._
 
 ## Décisions métier en attente
 
-Elles sont marquées **[À VALIDER]** dans [DECISIONS.md](DECISIONS.md) :
+F5 (équipes multi-agences), F19 (noms réels cachés au capitaine adverse) et F21 (conservation
+12 mois après l'édition) sont validées. Reste :
 
-- **F5** : équipes multi-agences autorisées par défaut (un réglage par tournoi).
-- **F19** : le capitaine adverse ne voit pas les noms réels.
-- **F21** : durée de conservation des données.
 - **Confidentialité** : nom et contact du responsable du traitement, à afficher sur la
   page Confidentialité.
