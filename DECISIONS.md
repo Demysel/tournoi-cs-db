@@ -60,5 +60,5 @@ représentants du personnel en décident autrement.
 ## Points d'infrastructure à connaître
 
 - **Supabase gratuit = 2 projets actifs par organisation.** Choix validé : le projet « radar-prospection » est mis en pause pour héberger le tournoi.
-- **E-mails d'authentification** : le service d'e-mail intégré à Supabase n'envoie qu'aux membres de l'équipe Supabase et quelques messages par heure. **Un SMTP personnalisé est indispensable avant d'ouvrir aux salariés** (ex. Brevo, déjà utilisé pour un autre projet).
+- **E-mails (Brevo)** [ADDENDUM] : l'offre gratuite de Supabase ne permet pas d'utiliser ses modèles d'e-mail sans SMTP personnalisé. Tous les e-mails partent donc de la base, par l'API Brevo (`pg_net`) : e-mails de compte par le crochet « Send Email » de Supabase Auth (fonction SQL `public.send_auth_email`, modèles versionnés dans les migrations), notifications par un déclencheur sur `notifications`. Une seule clé Brevo, rangée dans le coffre Supabase (Vault). En local, même chemin vers Mailpit, ce qui fait tester l'envoi réel par les parcours Playwright.
 - **Render gratuit** : le service s'endort après 15 min sans visite (réveil 30 à 60 s). Une tâche `pg_cron` dans Supabase peut le garder éveillé en journée (comme pour Récap Corridor).

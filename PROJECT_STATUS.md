@@ -46,7 +46,7 @@ _Mis à jour à chaque étape importante._
 
 - Régler *Authentication* dans Supabase (README, étapes 3 à 6), puis nommer le premier
   administrateur.
-- Configurer un SMTP avant d'ouvrir les inscriptions aux salariés.
+- Brevo : clé API dans le coffre Supabase, adresse d'expédition, crochet « Send Email » (README, étape 4).
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
 

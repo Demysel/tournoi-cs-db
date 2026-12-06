@@ -58,18 +58,23 @@ se saisissent dans Supabase et Render.
 3. **Adresses** (*Authentication → URL Configuration*) :
    - *Site URL* : l'adresse Render du site, par exemple `https://tournoi-cs2.onrender.com`.
    - *Redirect URLs* : la même adresse suivie de `/**`.
-4. **Modèles d'e-mail** (*Authentication → Email*) : remplacer le contenu de
-   *Confirm signup* par `supabase/templates/confirmation.html` et celui de
-   *Reset Password* par `supabase/templates/recovery.html`. Les liens passent par
-   `/auth/confirm` (vérification côté serveur, fonctionne sur un autre appareil).
+4. **E-mails (Brevo)** : tous les e-mails (confirmation, mot de passe oublié,
+   notifications) partent par l'API Brevo, depuis la base (aucun modèle ni SMTP Supabase).
+   1. Dans Brevo : *Senders & IP → Senders*, ajouter et valider l'adresse d'expédition ;
+      *SMTP & API → API Keys*, créer une clé.
+   2. Dans Supabase, *SQL Editor* (la clé n'est jamais écrite dans le dépôt) :
+      ```sql
+      select vault.create_secret('<clé API Brevo>', 'brevo_api_key');
+      update private.app_config set mail_from = '<adresse validée dans Brevo>';
+      ```
+   3. *Authentication → Hooks* : *Add hook* → *Send Email hook*, type *Postgres*,
+      schéma `public`, fonction `send_auth_email`, puis enregistrer.
+   Les liens passent par `/auth/confirm` (vérification côté serveur, fonctionne sur un
+   autre appareil). Offre gratuite Brevo : 300 e-mails par jour.
 5. **Mot de passe** (*Authentication → Sign In / Providers → Email*) : longueur minimale
    **8** (la même règle que les formulaires du site). Laisser *Confirm email* activé.
-6. **SMTP** (*Authentication → SMTP*) : **indispensable avant d'ouvrir aux salariés**.
-   Sans SMTP personnalisé, Supabase n'envoie qu'aux membres de l'équipe Supabase, avec
-   un très petit nombre d'e-mails par heure. Renseigner l'hôte, le port, l'identifiant,
-   le mot de passe et l'adresse d'expéditeur fournis par le service choisi (Brevo, par
-   exemple). La limite démarre alors à 30 e-mails par heure : l'ajuster dans
-   *Authentication → Rate Limits* selon le nombre d'inscrits attendus.
+6. **Limite d'envoi** : si une inscription répond « email rate limit exceeded », relever
+   la limite dans *Authentication → Rate Limits*.
 7. **Clés** (*Project Settings → API Keys*) : relever l'adresse du projet et la clé
    publique (*publishable*, `sb_publishable_…`). **Ne jamais utiliser la clé secrète ou
    `service_role`** : l'application n'en a pas besoin.
@@ -137,7 +142,6 @@ src/app/           pages (publiques, /espace joueur et capitaine, /admin)
 src/components/    composants (interface « verre », formulaires d'action, tableaux)
 src/lib/           accès aux données, formats (heure de Paris), calculs de série
 supabase/migrations/  schéma, sécurité (RLS), moteur du tournoi, API joueurs et admin, stockage
-supabase/templates/   modèles des e-mails d'authentification
 supabase/local/       pile Supabase locale pour le développement et les tests
 tests/db/          tests d'intégration de la base
 tests/e2e/         parcours Playwright

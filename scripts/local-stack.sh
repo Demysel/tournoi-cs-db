@@ -27,6 +27,7 @@ wait_for() { # attend qu'une requête SQL renvoie "t"
 
 migrate() {
   for f in ../migrations/*.sql; do echo "→ $(basename "$f")"; psql_db -f "$f"; done
+  psql_db -c "update private.app_config set mail_transport = 'mailpit', site_url = 'http://localhost:3000', mail_from = 'tournoi@example.test'"
   psql_db -c "notify pgrst, 'reload schema'"
 }
 
