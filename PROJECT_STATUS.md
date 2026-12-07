@@ -52,7 +52,7 @@ _Mis à jour à chaque étape importante._
   - Correctif : un capitaine ne pouvait pas déposer le logo de son équipe (règle d'accès du stockage).
   - Tests : 12 unitaires, 36 d'intégration de la base, 6 parcours Playwright.
 
-- **Addendum 2 — veto des cartes (pick & ban) (testé).**
+- **Addendum 2 — veto des cartes (pick & ban) (testé, en production depuis le 7 décembre 2026, désactivé par défaut).**
   - Catalogue des cartes (Administration → Cartes et veto) avec disponibilité en partie privée Valve vérifiée à la main, datée et journalisée.
   - Par édition : pool des poules et de la phase finale, séquences BO1 / BO3 / BO5, équipe qui commence, règle des côtés,
     règle de la partie de départage ; cohérence vérifiée ; **désactivé par défaut** (test réel à 10 joueurs à faire avant).
