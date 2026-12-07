@@ -97,10 +97,15 @@ _Mis à jour à chaque étape importante._
   - En-tête du document : identité du tournoi, édition, titre, date de génération ; mise en page A4 claire.
   - Règlement : versions publiées archivées et consultables, date et numéro affichés.
   - Tests : 18 unitaires, 61 d'intégration de la base, 13 parcours Playwright (PDF réellement produit par Chromium).
+- **E-mails Brevo par modèle et icône du site (en production depuis le 7 décembre 2026).**
+  - Administration → Site : clé API Brevo (super-administrateur, coffre chiffré), création du modèle dans Brevo,
+    choix d'un autre modèle, e-mail d'essai. Tous les e-mails utilisent le modèle ; mise en page intégrée en secours.
+  - Icône du tournoi dans l'onglet, en favori et sur l'écran d'accueil.
+  - Tests : 18 unitaires, 65 d'intégration de la base, 15 parcours Playwright.
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 19 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 20 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
@@ -114,7 +119,7 @@ _Mis à jour à chaque étape importante._
 - Régler *Authentication* dans Supabase (README, étapes 3 à 6).
 - Activer la protection contre les mots de passe divulgués (Supabase → *Authentication* →
   *Sign In / Providers* → *Email* → « Prevent use of leaked passwords »).
-- Brevo : clé API dans le coffre Supabase, adresse d'expédition, crochet « Send Email » (README, étape 4).
+- Brevo : adresse d'expédition et clé API à saisir dans Administration → Site, puis « Créer le modèle dans Brevo » et e-mail d'essai ; crochet « Send Email » (README, étape 4).
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
 

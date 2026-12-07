@@ -111,7 +111,7 @@ export function RpcButton({ fn, args, label, confirm, variant = "glass", success
 }
 
 export type FieldSpec = {
-  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email" | "order" | "multi";
+  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email" | "password" | "order" | "multi";
   options?: { value: string; label: string }[]; defaultValue?: string | number | boolean | string[] | null; required?: boolean;
   placeholder?: string; hint?: string; min?: number; max?: number; wide?: boolean;
 };

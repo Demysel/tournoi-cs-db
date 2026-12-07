@@ -59,15 +59,18 @@ se saisissent dans Supabase et Render.
    - *Site URL* : l'adresse Render du site, par exemple `https://tournoi-cs2.onrender.com`.
    - *Redirect URLs* : la même adresse suivie de `/**`.
 4. **E-mails (Brevo)** : tous les e-mails (confirmation, mot de passe oublié,
-   notifications) partent par l'API Brevo, depuis la base (aucun modèle ni SMTP Supabase).
+   notifications, rappels) partent par l'API Brevo, depuis la base, avec un modèle Brevo
+   modifiable dans l'éditeur de Brevo (aucun modèle ni SMTP Supabase).
    1. Dans Brevo : *Senders & IP → Senders*, ajouter et valider l'adresse d'expédition ;
-      *SMTP & API → API Keys*, créer une clé.
-   2. Dans Supabase, *SQL Editor* (la clé n'est jamais écrite dans le dépôt) :
-      ```sql
-      select vault.create_secret('<clé API Brevo>', 'brevo_api_key');
-      update private.app_config set mail_from = '<adresse validée dans Brevo>';
-      ```
-   3. *Authentication → Hooks* : *Add hook* → *Send Email hook*, type *Postgres*,
+      *SMTP & API → API Keys*, créer une clé API (elle commence par `xkeysib-`).
+   2. Sur le site, *Administration → Site* (super-administrateur) : renseigner l'adresse
+      d'expédition, puis coller la clé dans « Clé API Brevo » (rangée chiffrée dans le
+      coffre Supabase, jamais réaffichée ni écrite dans le dépôt).
+   3. Même page : « Créer le modèle dans Brevo », recharger la page (numéro du modèle
+      affiché), puis « M'envoyer un e-mail d'essai ». Sans modèle, la mise en page intégrée
+      au site sert de secours. Le modèle reçoit `params.title`, `params.body`,
+      `params.button`, `params.link` et `params.logo` (texte seulement).
+   4. *Authentication → Hooks* : *Add hook* → *Send Email hook*, type *Postgres*,
       schéma `public`, fonction `send_auth_email`, puis enregistrer.
    Les liens passent par `/auth/confirm` (vérification côté serveur, fonctionne sur un
    autre appareil). Offre gratuite Brevo : 300 e-mails par jour.
