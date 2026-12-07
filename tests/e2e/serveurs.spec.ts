@@ -89,8 +89,12 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   expect((await request.post("/api/cs2/charger", { headers: { Authorization: `Bearer ${"0".repeat(64)}` }, data: { matchid: no } })).status()).toBe(401);
   const charge = await request.post("/api/cs2/charger", { headers: { Authorization: `Bearer ${token}` }, data: { matchid: no } });
   expect(await charge.json()).toEqual({ ok: true, error: null });
-  expect(datHost.some((c) => c.path === "/api/0.1/game-servers/0123456789abcdef01234567/console" && c.body.includes(load)
-    && c.auth === `Basic ${Buffer.from("organisation@example.test:essai-local").toString("base64")}`)).toBe(true);
+  // D'abord la fin de l'ancien match éventuel (MatchZy refuse sinon de charger), puis le chargement.
+  const lines = datHost.filter((c) => c.path === "/api/0.1/game-servers/0123456789abcdef01234567/console"
+    && c.auth === `Basic ${Buffer.from("organisation@example.test:essai-local").toString("base64")}`).map((c) => c.body);
+  const at = lines.findIndex((b) => b.includes(load));
+  expect(at).toBeGreaterThan(0);
+  expect(lines[at - 1]).toContain("css_endmatch");
 
   // 2. Capitaine : serveur réservé, puis (match lu par le serveur) bouton « Rejoindre la partie » sans mot de passe.
   const capA = caps.get(m.team_a_id)!;

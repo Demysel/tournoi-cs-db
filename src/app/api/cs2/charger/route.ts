@@ -22,9 +22,17 @@ async function sendToDatHost(host: string, port: number, line: string): Promise<
     return start.ok ? "serveur DatHost éteint : démarrage demandé, nouvel essai dans 2 minutes." : `DatHost refuse le démarrage (HTTP ${start.status}).`;
   }
   if (s.booting) return "serveur DatHost en cours de démarrage : nouvel essai dans 2 minutes.";
-  const body = new FormData();
-  body.append("line", line);
-  const sent = await fetch(`${api}/${s.id}/console`, { method: "POST", headers, body });
+  const say = (l: string) => {
+    const body = new FormData();
+    body.append("line", l);
+    return fetch(`${api}/${s.id}/console`, { method: "POST", headers, body });
+  };
+  // MatchZy refuse un chargement tant qu'un autre match est chargé (abandonné, libéré…) : le serveur n'est attribué
+  // qu'à ce match, et rien de ce match n'est encore chargé (sinon pas de nouvel essai), donc on termine l'ancien.
+  const end = await say("css_endmatch");
+  if (!end.ok) return `DatHost refuse la commande (HTTP ${end.status}).`;
+  await new Promise((r) => setTimeout(r, 5000)); // le temps que MatchZy se remette à zéro
+  const sent = await say(line);
   return sent.ok ? null : `DatHost refuse la commande (HTTP ${sent.status}).`;
 }
 
