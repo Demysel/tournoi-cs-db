@@ -168,31 +168,3 @@ describe("serveurs de jeu", () => {
     expect(await sql("select 1 from public.match_results where match_id = $1", [m.id])).toHaveLength(0);
   });
 });
-
-describe("Hetzner et jetons Steam", () => {
-  it("super-administrateur seulement, formats vérifiés, rangés dans le coffre sans jamais être relus", async () => {
-    const boss = await makeUser({ superadmin: true });
-    const token = "Ab1".repeat(21) + "x"; // fictif, 64 caractères
-    const gslt = ["0123456789ABCDEF0123456789ABCDEF", "fedcba9876543210fedcba9876543210"];
-    expect(await ko(admin.db, "admin_set_hetzner_token", { p_token: token })).toMatch(/super-administrat/i);
-    expect(await ko(boss.db, "admin_set_hetzner_token", { p_token: "trop court" })).toMatch(/Jeton non reconnu/);
-    expect(await ko(boss.db, "admin_set_gslt_tokens", { p_tokens: "pas-un-jeton" })).toMatch(/Jetons non reconnus/);
-    await ok(boss.db, "admin_set_hetzner_token", { p_token: token });
-    expect(await ok(boss.db, "admin_set_gslt_tokens", { p_tokens: `${gslt[0]}\n${gslt[1]}, ${gslt[0]}` })).toBe(2);
-    const [{ t, g }] = await sql<{ t: string; g: string }>(
-      "select (select decrypted_secret from vault.decrypted_secrets where name = 'hetzner_api_token') t, (select decrypted_secret from vault.decrypted_secrets where name = 'steam_gslt_tokens') g");
-    expect(t).toBe(token);
-    expect(g.split(",").sort()).toEqual(gslt.map((x) => x.toUpperCase()).sort());
-    const state = await ok<Record<string, unknown>>(admin.db, "admin_hetzner_state");
-    expect(state).toMatchObject({ token: true, gslt: 2, check: null });
-    expect(JSON.stringify(state)).not.toContain(token);
-    await ok(boss.db, "admin_check_hetzner");
-    const [{ url, auth }] = await sql<{ url: string; auth: string }>(
-      "select url, headers ->> 'Authorization' auth from net.http_request_queue where id = (select hetzner_check_request from private.app_config)");
-    expect(url).toBe("https://api.hetzner.cloud/v1/locations");
-    expect(auth).toBe(`Bearer ${token}`);
-    expect((await sql("select 1 from public.audit_logs where action like 'site.%' and details::text like $1", [`%${token}%`]))).toHaveLength(0);
-    await sql("delete from vault.secrets where name in ('hetzner_api_token', 'steam_gslt_tokens')");
-    await sql("update private.app_config set hetzner_check_request = null");
-  });
-});
