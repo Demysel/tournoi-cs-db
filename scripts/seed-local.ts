@@ -1,7 +1,7 @@
 // Jeu de démonstration 100 % fictif pour la pile LOCALE uniquement (jamais en production).
 // Usage : npm run db:seed   (après scripts/local-stack.sh reset)
 // Comptes : admin@demo.test et capitaine1@demo.test … capitaine10@demo.test, mot de passe « MotDePasse-123 ».
-import { closeSql, makeUser, ok, sql, type User } from "../tests/db/helpers.ts";
+import { closeSql, drawAndLaunch, makeUser, ok, sql, type User } from "../tests/db/helpers.ts";
 
 if (!/localhost|127\.0\.0\.1/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")) throw new Error("Pile locale uniquement.");
 
@@ -16,13 +16,20 @@ for (const name of ["Agence Nord", "Agence Sud", "Agence Est"]) {
   agencies.push(await ok<string>(admin.db, "admin_upsert_agency", { p_id: null, p_name: name, p_city: null }));
 }
 
+// L'édition d'abord : chaque équipe appartient à une édition.
+const t = await ok<string>(admin.db, "admin_create_tournament", {
+  p_name: "Coupe CS2 inter-agences", p_slug: "coupe-demo",
+  p_tagline: "Dix équipes, trois agences, une seule coupe.",
+  p_description: "Édition de **démonstration** générée sur la pile locale. Les équipes et les joueurs sont fictifs.",
+});
+
 const NAMES = ["Les Défuseurs", "Smoke Signal", "Rush Express", "Les Planteurs", "Eco Round", "Flash Back", "Clutch Club", "Mid Control", "Entry Squad", "Last Round"];
 const captains = new Map<string, User>();
 const teamIds: string[] = [];
 for (const [i, name] of NAMES.entries()) {
   const agency = agencies[i % 3];
   const cap = await makeUser({ steam: `Cap_${i + 1}`, agencyId: agency, email: `capitaine${i + 1}@demo.test` });
-  const id = await ok<string>(cap.db, "create_team", { p_name: name, p_tag: name.replace(/[^A-Z]/g, "").slice(0, 4) || null, p_agency_id: agency });
+  const id = await ok<string>(cap.db, "create_team", { p_name: name, p_tag: name.replace(/[^A-Z]/g, "").slice(0, 4) || null, p_agency_id: agency, p_tournament: t });
   const [{ code }] = await sql<{ code: string }>("select code from public.team_invite_codes where team_id = $1", [id]);
   for (let j = 0; j < 4 + (i % 2); j++) {
     const p = await makeUser({ steam: `${name.split(" ").pop()}_${j + 1}`, agencyId: agency });
@@ -32,11 +39,6 @@ for (const [i, name] of NAMES.entries()) {
   teamIds.push(id);
 }
 
-const t = await ok<string>(admin.db, "admin_create_tournament", {
-  p_name: "Coupe CS2 inter-agences", p_slug: "coupe-demo",
-  p_tagline: "Dix équipes, trois agences, une seule coupe.",
-  p_description: "Édition de **démonstration** générée sur la pile locale. Les équipes et les joueurs sont fictifs.",
-});
 const dates = (closes: number) => ok(admin.db, "admin_update_tournament", {
   p_tournament: t, p_name: "Coupe CS2 inter-agences", p_tagline: "Dix équipes, trois agences, une seule coupe.",
   p_description: "Édition de **démonstration** générée sur la pile locale. Les équipes et les joueurs sont fictifs.",
@@ -50,12 +52,9 @@ for (const id of teamIds) {
   const reg = await ok<string>(captains.get(id)!.db, "register_team", { p_tournament: t, p_team: id, p_rules_id: rules });
   await ok(admin.db, "admin_decide_registration", { p_registration: reg, p_approve: true });
 }
-await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
 await dates(-15); // puis calendrier d'un tournoi commencé il y a deux semaines
-await ok(admin.db, "admin_create_groups", {
-  p_tournament: t,
-  p_groups: [[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]].map((g, i) => ({ name: `Poule ${"ABC"[i]}`, teams: g.map((k) => teamIds[k]) })),
-});
+// Clôture, tirage, poules imposées pour une démo stable, validation et lancement.
+await drawAndLaunch(admin, t, [[0, 3, 6, 9], [1, 4, 7], [2, 5, 8]].map((g) => g.map((k) => teamIds[k])));
 
 // Force fictive : l'équipe d'indice le plus bas gagne, avec des scores variés.
 const strength = (id: string) => -teamIds.indexOf(id);

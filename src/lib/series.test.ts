@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { seriesOutcome } from "@/components/match-actions";
 
-describe("seriesOutcome (aperçu du vainqueur, même règle que la base)", () => {
+const m = (a: number, b: number, map: string | null = "Mirage") => ({ map, a, b });
+
+describe("seriesOutcome (aperçu de l'issue, même règle que la base)", () => {
   it("BO1 : score en manches", () => {
-    expect(seriesOutcome("bo1", [{ map: null, a: 13, b: 9 }])).toEqual({ winner: "a", score: [13, 9] });
+    expect(seriesOutcome("bo1", [m(13, 9)])).toEqual({ winner: "a", score: [13, 9] });
   });
-  it("BO3 : score en cartes, série incomplète refusée", () => {
-    expect(seriesOutcome("bo3", [{ map: null, a: 13, b: 9 }, { map: null, a: 7, b: 13 }])).toHaveProperty("error");
-    expect(seriesOutcome("bo3", [{ map: null, a: 13, b: 9 }, { map: null, a: 7, b: 13 }, { map: null, a: 10, b: 13 }])).toEqual({ winner: "b", score: [1, 2] });
+  it("BO1 : match nul accepté (départage ensuite)", () => {
+    expect(seriesOutcome("bo1", [m(12, 12)])).toEqual({ draw: true, score: [12, 12] });
   });
-  it("égalité sur une carte refusée", () => {
-    expect(seriesOutcome("bo1", [{ map: null, a: 12, b: 12 }])).toHaveProperty("error");
+  it("BO3 : score en cartes, série incomplète refusée, carte nulle ignorée", () => {
+    expect(seriesOutcome("bo3", [m(13, 9), m(7, 13)])).toHaveProperty("error");
+    expect(seriesOutcome("bo3", [m(13, 9), m(7, 13), m(10, 13)])).toEqual({ winner: "b", score: [1, 2] });
+    expect(seriesOutcome("bo3", [m(13, 9), m(12, 12), m(13, 7)])).toEqual({ winner: "a", score: [2, 0] });
+  });
+  it("carte obligatoire", () => {
+    expect(seriesOutcome("bo1", [m(13, 9, null)])).toHaveProperty("error");
   });
 });

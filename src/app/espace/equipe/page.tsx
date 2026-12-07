@@ -5,7 +5,12 @@ import { CopyCode, InviteSearch, LogoUpload, RegisterTeam } from "@/components/e
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader, TeamMark } from "@/components/ui";
 import { getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, isPast } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+import type { RosterRequest } from "@/lib/types";
+
+const REQUEST: Record<RosterRequest["action"], string> = { add: "Ajouter", remove: "Retirer", starter: "Passer titulaire", substitute: "Passer remplaçant" };
+const REQUEST_STATUS: Record<RosterRequest["status"], string> = { pending: "En attente", approved: "Acceptée", rejected: "Refusée", cancelled: "Annulée" };
 
 export const metadata: Metadata = { title: "Mon équipe" };
 
@@ -65,7 +70,19 @@ export default async function MonEquipePage() {
   const starters = roster.filter((r) => r.role === "starter").length;
   const subs = roster.length - starters;
   const maxSubs = current?.settings.max_substitutes ?? 2;
-  const locked = !!reg && ["pending", "approved"].includes(reg.status) && current && ["registration_closed", "preparation", "in_progress"].includes(current.tournament.status);
+  const needStarters = current?.settings.starters ?? 5;
+  const deadline = current?.settings.roster_deadline;
+  // Même règle que private.team_locked (la base décide, ceci n'adapte que l'affichage)
+  const locked = (!!reg && ["pending", "approved"].includes(reg.status) && !!current && ["registration_closed", "preparation", "in_progress"].includes(current.tournament.status))
+    || isPast(deadline);
+  const supabase = await createClient();
+  const [{ data: reqData }, { data: others }] = await Promise.all([
+    supabase.from("roster_requests").select("*").eq("team_id", team.id).order("created_at", { ascending: false }).limit(30),
+    captain && locked ? supabase.from("profiles").select("id, steam_name").eq("is_active", true).order("steam_name").limit(1000) : Promise.resolve({ data: [] }),
+  ]);
+  const requests = (reqData ?? []) as RosterRequest[];
+  const inEdition = new Set([...teams.values()].filter((x) => x.tournament_id === team.tournament_id).flatMap((x) => rosters.get(x.id) ?? []).map((r) => r.profile_id));
+  const pseudo = new Map([...roster.map((r) => [r.profile_id, r.steam_name] as const), ...(others ?? []).map((p) => [p.id as string, p.steam_name as string] as const)]);
 
   return (
     <>
@@ -74,7 +91,7 @@ export default async function MonEquipePage() {
         <PageHeader eyebrow={captain ? "Vous êtes capitaine" : "Mon équipe"} title={team.name}>
           <div className="flex flex-wrap gap-2">
             {team.tag && <Badge>{team.tag}</Badge>}
-            <Badge tone={starters === 5 ? "good" : "accent"}>{starters}/5 titulaires</Badge>
+            <Badge tone={starters === needStarters ? "good" : "accent"}>{starters}/{needStarters} titulaires</Badge>
             <Badge tone={subs <= maxSubs ? "muted" : "bad"}>{subs}/{maxSubs} remplaçants</Badge>
             {locked && <Badge tone="steel">Composition figée</Badge>}
             <Link href={`/equipes/${team.id}`} className="text-sm text-dim hover:text-ink">Page publique →</Link>
@@ -118,8 +135,42 @@ export default async function MonEquipePage() {
                 );
               })}
             </ul>
-            {locked && <p className="mt-4 text-sm text-dim">Inscriptions closes : seul un administrateur peut désormais ajouter ou retirer un joueur.</p>}
+            {locked && <p className="mt-4 text-sm text-dim">Composition figée : le capitaine peut demander un changement, que l&apos;organisation accepte ou refuse.</p>}
+            {deadline && !locked && <p className="mt-4 text-sm text-dim">Composition modifiable jusqu&apos;au {formatDateTime(deadline)}.</p>}
           </Glass>
+
+          {captain && locked && (
+            <Glass className="p-6 md:p-8">
+              <h2 className="mb-2 text-lg font-semibold">Demander un changement d&apos;effectif</h2>
+              <p className="mb-5 text-sm text-dim">Ajout ou retrait d&apos;un joueur, passage titulaire ou remplaçant. L&apos;organisation répond ici et par notification.</p>
+              <RpcForm fn="request_roster_change" submit="Envoyer la demande" success="Demande envoyée à l'organisation." fixed={{ p_team: team.id }}
+                fields={[
+                  { name: "p_action", label: "Demande", type: "select", required: true, options: Object.entries(REQUEST).map(([value, label]) => ({ value, label })) },
+                  { name: "p_profile", label: "Joueur", type: "select", required: true, hint: "Pour un ajout : un joueur sans équipe dans cette édition.",
+                    options: [...roster.map((r) => ({ value: r.profile_id, label: `${r.steam_name} (équipe)` })),
+                      ...(others ?? []).filter((p) => !inEdition.has(p.id)).map((p) => ({ value: p.id as string, label: `${p.steam_name} (sans équipe)` }))] },
+                  { name: "p_reason", label: "Motif", type: "textarea", required: true, placeholder: "5 caractères minimum" },
+                ]} />
+            </Glass>
+          )}
+
+          {requests.length > 0 && (
+            <Glass className="p-6 md:p-8">
+              <h2 className="mb-4 text-lg font-semibold">Demandes de changement</h2>
+              <ul className="grid gap-2 text-sm">
+                {requests.map((r) => (
+                  <li key={r.id} className="rounded-xl bg-white/[0.03] px-4 py-3">
+                    <p className="flex flex-wrap items-center justify-between gap-2">
+                      <span><strong>{REQUEST[r.action]}</strong> {pseudo.get(r.profile_id) ?? "un joueur"} <span className="text-dim">· {formatDateTime(r.created_at)}</span></span>
+                      <Badge tone={r.status === "approved" ? "good" : r.status === "rejected" ? "bad" : r.status === "pending" ? "accent" : "muted"}>{REQUEST_STATUS[r.status]}</Badge>
+                    </p>
+                    <p className="mt-1 text-dim">{r.reason}</p>
+                    {r.decision && <p className="mt-1">Réponse : {r.decision}</p>}
+                  </li>
+                ))}
+              </ul>
+            </Glass>
+          )}
 
           {captain && !locked && (
             <Glass className="p-6 md:p-8">
@@ -170,7 +221,7 @@ export default async function MonEquipePage() {
                   rules ? (
                     <RegisterTeam tournamentId={current.tournament.id} teamId={team.id} rulesId={rules.id} rulesVersion={rules.version} />
                   ) : <Notice>Le règlement n&apos;est pas encore publié.</Notice>
-                ) : <Notice>Votre capitaine peut inscrire l&apos;équipe : 5 titulaires sont nécessaires.</Notice>
+                ) : <Notice>Votre capitaine peut inscrire l&apos;équipe : {needStarters} titulaires sont nécessaires.</Notice>
               )}
               {captain && reg?.status === "pending" && current.tournament.status === "registration_open" && (
                 <div className="mt-4">

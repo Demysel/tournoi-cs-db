@@ -19,6 +19,7 @@ const MORE = [
   { href: "/calendrier", label: "Calendrier" },
   { href: "/resultats", label: "Résultats" },
   { href: "/palmares", label: "Palmarès" },
+  { href: "/annonces", label: "Annonces" },
 ];
 
 export function Logo({ className }: { className?: string }) {

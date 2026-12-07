@@ -3,12 +3,14 @@ import { LayoutGrid } from "lucide-react";
 import { MatchCard, StandingsTable } from "@/components/competition";
 import { NoTournament } from "@/components/none";
 import { Empty, PageHeader } from "@/components/ui";
-import { getBoard, getTeams, getTournament } from "@/lib/data";
+import { getBoard, getTeams, getTournament, editionOf } from "@/lib/data";
+import { RANK_CRITERIA } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Poules et classements" };
 
-export default async function PoulesPage() {
-  const current = await getTournament();
+export default async function PoulesPage({ searchParams }: PageProps<"/poules">) {
+  const edition = await editionOf(searchParams);
+  const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Phase de poules" title="Poules et classements" /><NoTournament /></>;
   const [board, teams] = await Promise.all([getBoard(current.tournament.id), getTeams()]);
   const s = current.settings;
@@ -16,7 +18,7 @@ export default async function PoulesPage() {
   return (
     <>
       <PageHeader eyebrow="Phase de poules" title="Poules et classements">
-        Victoire {s.points_win} pt{s.points_win > 1 ? "s" : ""}, défaite {s.points_loss}. Départage : points, confrontations directes, différence de manches, manches gagnées.
+        Victoire {s.points_win} pt{s.points_win > 1 ? "s" : ""}, défaite {s.points_loss}. Classement : {s.ranking_criteria.map((c) => RANK_CRITERIA[c]?.toLowerCase() ?? c).join(", ")}. Un match nul n&apos;est ni une victoire ni une défaite.
         Les {s.qualifiers_per_group} premières de chaque poule (surlignées) vont en playoffs.
       </PageHeader>
       {board.groups.length === 0 ? (

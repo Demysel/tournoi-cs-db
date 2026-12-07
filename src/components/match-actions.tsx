@@ -1,27 +1,32 @@
 "use client";
-// Actions des capitaines sur un match : déclaration du score carte par carte et dépôt de captures.
+// Actions des capitaines sur un match : déclaration d'une partie (score et carte jouée) et dépôt de captures.
 import { useState } from "react";
 import { Minus, Plus, Upload } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { MapScore, MatchFormat } from "@/lib/types";
 import { Feedback, friendly, useRpc } from "./rpc";
-import { Button, Input, Textarea, cx } from "./ui";
+import { Button, Input, Select, Textarea, cx } from "./ui";
 
 const MAPS: Record<MatchFormat, number> = { bo1: 1, bo3: 3, bo5: 5 };
 
-/** Vainqueur calculé comme en base : cartes gagnées (BO3/BO5) ou manches (BO1). */
-export function seriesOutcome(format: MatchFormat, maps: MapScore[]) {
+/**
+ * Issue calculée comme en base (private.series) : BO1 = une partie, nulle possible (départage) ;
+ * BO3/BO5 = cartes gagnées, une carte nulle ne compte pas (elle se rejoue).
+ */
+export function seriesOutcome(format: MatchFormat, maps: MapScore[]): { error?: string; draw?: boolean; winner?: "a" | "b"; score?: [number, number] } {
   const need = Math.ceil(MAPS[format] / 2);
   let a = 0, b = 0;
   for (const m of maps) { if (m.a > m.b) a++; else if (m.b > m.a) b++; }
-  if (maps.some((m) => m.a === m.b)) return { error: "Égalité impossible sur une carte." };
-  if (a < need && b < need) return { error: `Série incomplète : ${need} carte${need > 1 ? "s" : ""} gagnée${need > 1 ? "s" : ""} nécessaire${need > 1 ? "s" : ""}.` };
-  return { winner: a > b ? ("a" as const) : ("b" as const), score: format === "bo1" ? [maps[0].a, maps[0].b] : [a, b] };
+  if (maps.some((m) => !m.map)) return { error: "Indiquez la carte jouée." };
+  if (format === "bo1" && maps[0].a === maps[0].b) return { draw: true, score: [maps[0].a, maps[0].b] };
+  if (a < need && b < need) return { error: `Série incomplète : ${need} carte${need > 1 ? "s" : ""} gagnée${need > 1 ? "s" : ""} nécessaire${need > 1 ? "s" : ""} (une carte nulle se rejoue).` };
+  return { winner: a > b ? "a" : "b", score: format === "bo1" ? [maps[0].a, maps[0].b] : [a, b] };
 }
 
-export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }: {
+export function DeclareResult({ matchId, format, teamA, teamB, previous, admin, pool = [] }: {
   matchId: string; format: MatchFormat; teamA: string; teamB: string; previous?: MapScore[];
-  admin?: boolean; // saisie par l'administration : appliquée directement (admin_set_result)
+  admin?: boolean; // décision de l'administration : appliquée directement (admin_set_result), motif obligatoire
+  pool?: string[]; // cartes autorisées de l'édition (vide = saisie libre)
 }) {
   const need = Math.ceil(MAPS[format] / 2);
   const [maps, setMaps] = useState<{ map: string; a: string; b: string }[]>(
@@ -32,6 +37,7 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }
   const parsed: MapScore[] = maps.map((m) => ({ map: m.map.trim() || null, a: Number(m.a), b: Number(m.b) }));
   const filled = maps.every((m) => m.a !== "" && m.b !== "");
   const outcome = filled ? seriesOutcome(format, parsed) : null;
+  const ready = !!(outcome?.winner || outcome?.draw) && (!admin || comment.trim().length >= 3);
   const set = (i: number, k: "map" | "a" | "b", val: string) => setMaps((ms) => ms.map((m, j) => (j === i ? { ...m, [k]: val } : m)));
 
   return (
@@ -39,8 +45,8 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (admin) run("admin_set_result", { p_match: matchId, p_maps: parsed, p_note: comment.trim() || null }, "Résultat enregistré : classement et arbre mis à jour.");
-        else run("declare_result", { p_match: matchId, p_maps: parsed, p_comment: comment.trim() || null }, "Résultat envoyé : l'équipe adverse doit le confirmer.");
+        if (admin) run("admin_set_result", { p_match: matchId, p_maps: parsed, p_note: comment.trim() }, "Décision enregistrée.");
+        else run("declare_result", { p_match: matchId, p_maps: parsed, p_comment: comment.trim() || null }, "Partie déclarée : l'équipe adverse doit la confirmer.");
       }}
     >
       <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-2 text-sm">
@@ -49,7 +55,14 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }
         <span className="eyebrow truncate text-center text-steel" title={teamB}>{teamB}</span>
         {maps.map((m, i) => (
           <div key={i} className="contents">
-            <Input aria-label={`Nom de la carte ${i + 1} (facultatif)`} placeholder={`Carte ${i + 1} (facultatif)`} value={m.map} maxLength={40} onChange={(e) => set(i, "map", e.target.value)} />
+            {pool.length > 0 ? (
+              <Select aria-label={`Carte jouée ${i + 1}`} required value={m.map} onChange={(e) => set(i, "map", e.target.value)}>
+                <option value="">Carte jouée…</option>
+                {pool.map((x) => <option key={x} value={x}>{x}</option>)}
+              </Select>
+            ) : (
+              <Input aria-label={`Carte jouée ${i + 1}`} placeholder={`Carte ${i + 1}`} required value={m.map} maxLength={30} onChange={(e) => set(i, "map", e.target.value)} />
+            )}
             <Input aria-label={`Manches de ${teamA}, carte ${i + 1}`} type="number" min={0} max={99} required value={m.a} onChange={(e) => set(i, "a", e.target.value)} className="tabular text-center" />
             <Input aria-label={`Manches de ${teamB}, carte ${i + 1}`} type="number" min={0} max={99} required value={m.b} onChange={(e) => set(i, "b", e.target.value)} className="tabular text-center" />
           </div>
@@ -57,17 +70,19 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin }
       </div>
       {MAPS[format] > 1 && (
         <div className="flex gap-2">
-          <Button type="button" variant="ghost" disabled={maps.length >= MAPS[format]} onClick={() => setMaps((ms) => [...ms, { map: "", a: "", b: "" }])}><Plus className="size-4" /> Carte</Button>
+          <Button type="button" variant="ghost" disabled={maps.length >= MAPS[format] + 2} onClick={() => setMaps((ms) => [...ms, { map: "", a: "", b: "" }])}><Plus className="size-4" /> Carte</Button>
           <Button type="button" variant="ghost" disabled={maps.length <= need} onClick={() => setMaps((ms) => ms.slice(0, -1))}><Minus className="size-4" /> Carte</Button>
         </div>
       )}
-      <p className={cx("rounded-xl px-4 py-3 text-sm ring-1 ring-inset", outcome?.winner ? "bg-good/8 ring-good/30" : "bg-white/5 ring-white/10 text-dim")} aria-live="polite">
-        {!outcome ? "Saisissez les manches de chaque carte." : outcome.error ? outcome.error
+      <p className={cx("rounded-xl px-4 py-3 text-sm ring-1 ring-inset", outcome?.winner ? "bg-good/8 ring-good/30" : outcome?.draw ? "bg-charge/8 ring-charge/30" : "bg-white/5 ring-white/10 text-dim")} aria-live="polite">
+        {!outcome ? "Saisissez la carte et les manches." : outcome.error ? outcome.error
+          : outcome.draw ? <>Match nul ({outcome.score![0]}–{outcome.score![1]}) : une fois confirmé, une partie de départage sera à jouer. Les scores ne s&apos;additionnent pas.</>
           : <>Vainqueur : <strong>{outcome.winner === "a" ? teamA : teamB}</strong> ({outcome.score![0]}–{outcome.score![1]}{format === "bo1" ? " en manches" : " en cartes"})</>}
       </p>
-      <Textarea placeholder={admin ? "Motif de la décision (facultatif, inscrit au journal)" : "Commentaire (facultatif)"} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={2} />
+      <Textarea placeholder={admin ? "Justification de la décision (obligatoire, inscrite au journal)" : "Commentaire (facultatif)"} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} rows={2}
+        aria-label={admin ? "Justification de la décision" : "Commentaire"} required={admin} />
       <Feedback state={state} />
-      <div><Button type="submit" disabled={pending || !outcome?.winner}>{admin ? "Enregistrer le résultat officiel" : previous ? "Corriger le résultat" : "Déclarer le résultat"}</Button></div>
+      <div><Button type="submit" disabled={pending || !ready}>{admin ? "Enregistrer la décision" : previous ? "Corriger la déclaration" : "Déclarer la partie"}</Button></div>
     </form>
   );
 }

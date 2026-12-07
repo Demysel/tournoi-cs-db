@@ -10,7 +10,7 @@ test("menu mobile et pages publiques", async ({ page }) => {
   await expect(page).toHaveURL(/\/reglement$/);
   await expect(menu).toBeHidden();
 
-  for (const path of ["/", "/tournoi", "/equipes", "/poules", "/calendrier", "/resultats", "/reglement", "/palmares", "/connexion", "/inscription"]) {
+  for (const path of ["/", "/tournoi", "/equipes", "/poules", "/calendrier", "/resultats", "/reglement", "/palmares", "/annonces", "/connexion", "/inscription"]) {
     await page.goto(path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `défilement horizontal sur ${path}`).toBeLessThanOrEqual(1);

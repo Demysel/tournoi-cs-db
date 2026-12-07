@@ -57,8 +57,37 @@ représentants du personnel en décident autrement.
 | F23 | Règlement : sections modifiables, brouillon puis **publication versionnée** (date de publication affichée) ; chaque publication notifie tous les joueurs. Modèle de règlement fourni à adapter. | — |
 | F24 | Le premier administrateur est nommé **par SQL dans Supabase** (procédure dans le README) ; ensuite, les administrateurs se nomment entre eux. Il reste toujours au moins un administrateur. | Aucune route ne permet de devenir administrateur sans l'être déjà. |
 
+## Addendum 1 (éditions, tirage, parties nulles, délais)
+
+Ces décisions remplacent F2, F3, F7, F8, F11, F18 et F24 là où elles diffèrent.
+
+| # | Décision | Raison |
+|---|----------|--------|
+| A1-1 | **Équipes par édition** : une équipe appartient à une édition ; un joueur a au plus une équipe par édition. Les comptes restent d'une édition à l'autre. Éditions : créer, modifier avant lancement, dupliquer, ouvrir, clôturer, archiver ; anciennes éditions consultables (`?edition=`). | Addendum §5. |
+| A1-2 | **Super-administrateur** (rôle donné par SQL uniquement) : seul à nommer ou retirer les administrateurs. **Session d'administration limitée à 12 h** (MFA refusée par l'utilisateur). | Addendum §1 et §12. |
+| A1-3 | **Plus de poules automatiques** : clôture des inscriptions → tirage (aperçu, relance, modification) → validation (poules et matchs créés) → lancement par l'administration. | Addendum §1. |
+| A1-4 | **Parties privées Valve uniquement** : le site partage le code de partie dans le « Salon du match » et ne prétend jamais créer la partie. **Carte jouée obligatoire.** | Addendum §2. |
+| A1-5 | **Match nul en BO1** : statut « Match nul — départage nécessaire », nouvelle partie à planifier jusqu'à un vainqueur ; les scores des parties nulles ne s'additionnent jamais. BO3/BO5 : une carte nulle ne compte pas et se rejoue. **Seules les parties gagnées comptent** (choix de l'utilisateur). | Addendum §2 et §9. |
+| A1-6 | **Décision de l'administration toujours justifiée** (≥ 3 caractères) : score officiel, forfait, prolongation, sanction, modification du règlement après lancement (annoncée). Tout est au journal, avec avant / après. | Addendum §3, §4, §14. |
+| A1-7 | **Composition** : nombre de titulaires, remplaçants max, minimum de joueurs, date limite de composition réglables ; après la date limite ou la clôture, le capitaine **demande** un changement que l'administration accepte ou refuse (motif obligatoire au refus). | Addendum §6. |
+| A1-8 | **Rien d'automatique côté sanctions** : relances (une par match et par jour) et vue « À surveiller » (retard, proposition sans réponse, résultat non confirmé, départage, inactivité, litige) ; forfait et sanction seulement après examen. | Addendum §7 et §8. |
+| A1-9 | **Critères de classement ordonnables par édition** ; un match nul n'est ni une victoire ni une défaite. | Addendum §9. |
+| A1-10 | **Steam** : SteamID64 et lien de profil exigés pour inscrire l'équipe, **vérifiés à la main** par l'administration ; le site ne prétend jamais utiliser la connexion Steam (OpenID). | Addendum §11. |
+
+## Addendum 2 (décisions de l'utilisateur et choix pris)
+
+| # | Décision | Raison |
+|---|----------|--------|
+| A2-1 | **PDF = impression du navigateur** (pages mises en forme pour l'impression, bouton « Télécharger en PDF » qui ouvre « Enregistrer en PDF »), sans dépendance. | Choix de l'utilisateur. |
+| A2-2 | **Veto : l'équipe A (qui commence) = meilleure tête de série** en phase finale ; en poule, la première équipe du calendrier. Réglable par édition. | Choix de l'utilisateur. |
+| A2-3 | **Côté en BO1 : l'équipe qui n'a pas fait le dernier ban choisit** son côté sur le site ; l'écart avec le côté obtenu dans CS2 est signalé. | Choix de l'utilisateur. |
+| A2-4 | **Suspension = joueur bloqué** : ni rejoindre ni changer d'équipe, ni agir comme capitaine (créneaux, résultats, veto) ; affiché « suspendu » dans l'effectif. | Choix de l'utilisateur. |
+| A2-5 | **Pas d'illustrations Valve** des cartes (droits d'auteur) : tuiles stylisées générées. | Propriété intellectuelle. |
+| A2-6 | **Veto désactivé par défaut** pour chaque édition tant que le test réel à 10 joueurs en partie privée n'est pas fait. | Addendum §9.11 : ne rien activer qui dépend d'une capacité CS2 non vérifiée. |
+| A2-7 | **Suppression d'une édition de test** : super-administrateur seulement, avec confirmation tapée. | Addendum §7 ; action irréversible. |
+
 ## Points d'infrastructure à connaître
 
 - **Supabase gratuit = 2 projets actifs par organisation.** Choix validé : le projet « radar-prospection » est mis en pause pour héberger le tournoi.
 - **E-mails (Brevo)** [ADDENDUM] : l'offre gratuite de Supabase ne permet pas d'utiliser ses modèles d'e-mail sans SMTP personnalisé. Tous les e-mails partent donc de la base, par l'API Brevo (`pg_net`) : e-mails de compte par le crochet « Send Email » de Supabase Auth (fonction SQL `public.send_auth_email`, modèles versionnés dans les migrations), notifications par un déclencheur sur `notifications`. Une seule clé Brevo, rangée dans le coffre Supabase (Vault). En local, même chemin vers Mailpit, ce qui fait tester l'envoi réel par les parcours Playwright.
-- **Render gratuit** : le service s'endort après 15 min sans visite (réveil 30 à 60 s). Une tâche `pg_cron` dans Supabase peut le garder éveillé en journée (comme pour Récap Corridor).
+- **Render gratuit** : le service s'endort après 15 min sans visite (réveil 30 à 60 s). La tâche `pg_cron` `tournoi-reveil` le garde éveillé de 8 h à 22 h (heure de Paris), réglage `app_config.keep_awake`.

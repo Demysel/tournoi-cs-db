@@ -7,7 +7,7 @@ import { Badge, Glass, Notice, TeamMark, cx } from "@/components/ui";
 import { getBoard, getTeams, getViewer, matchLabel } from "@/lib/data";
 import { FORMAT, displayStatus, formatDateTime, statusTone } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Dispute, Match, Proposal, Result, Settings, Team } from "@/lib/types";
+import type { Dispute, Match, MatchMessage, Proposal, Result, Settings, Team } from "@/lib/types";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -87,7 +87,8 @@ export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
 }
 
 const DISPUTE_KIND: Record<Dispute["kind"], string> = {
-  result: "Résultat", scheduling: "Planification", no_show: "Absence de l'adversaire", behaviour: "Comportement", other: "Autre",
+  result: "Résultat", no_show: "Absence de l'adversaire", forfeit_request: "Demande de forfait", unresponsive: "Équipe qui ne répond pas",
+  scheduling: "Planification", behaviour: "Comportement", other: "Autre",
 };
 const PROPOSAL_STATUS: Record<Proposal["status"], string> = {
   pending: "En attente", accepted: "Acceptée", rejected: "Refusée", withdrawn: "Retirée", superseded: "Caduque",
@@ -98,13 +99,19 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   m: Match; a: Team; b: Team; myTeam: string | null; captain: boolean; admin: boolean; deadline: string | null;
 }) {
   const supabase = await createClient();
-  const [{ data: props }, { data: results }, { data: disputes }, { data: evidence }, { data: settings }] = await Promise.all([
+  const [{ data: props }, { data: results }, { data: disputes }, { data: evidence }, { data: settings }, { data: msgs }, { data: tour }] = await Promise.all([
     supabase.from("match_scheduling_proposals").select("*").eq("match_id", m.id).order("created_at", { ascending: false }).limit(30),
     supabase.from("match_results").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
     supabase.from("match_disputes").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
     supabase.from("match_evidence").select("*").eq("match_id", m.id).order("created_at"),
     supabase.from("tournament_settings").select("*").eq("tournament_id", m.tournament_id).maybeSingle<Settings>(),
+    supabase.from("match_messages").select("*").eq("match_id", m.id).order("created_at").limit(200),
+    supabase.from("tournaments").select("status").eq("id", m.tournament_id).maybeSingle<{ status: string }>(),
   ]);
+  const messages = (msgs ?? []) as MatchMessage[];
+  const code = [...messages].reverse().find((x) => x.is_code);
+  const games = ((results ?? []) as Result[]).filter((r) => r.status !== "superseded").sort((x, y) => x.game_no - y.game_no || x.created_at.localeCompare(y.created_at));
+  const launched = tour?.status === "in_progress";
   const proposals = (props ?? []) as Proposal[];
   const pendingResult = ((results ?? []) as Result[]).find((r) => r.status === "pending");
   const paths = (evidence ?? []).map((e) => e.storage_path as string);
@@ -112,10 +119,50 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   const name = (id: string | null) => (id === a.id ? a.name : id === b.id ? b.name : "Organisation");
   const iCaptain = captain && !!myTeam;
   const open = !["completed", "forfeit"].includes(m.status);
-  const phaseDeadline = deadline ?? (m.phase === "groups" ? settings?.group_deadline : settings?.playoff_deadline) ?? null;
+  const phaseDeadline = m.deadline ?? deadline ?? (m.phase === "groups" ? settings?.group_deadline : settings?.playoff_deadline) ?? null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {!launched && open && <div className="lg:col-span-2"><Notice tone="accent">La compétition n&apos;est pas encore lancée par l&apos;organisation : planification et résultats ouvriront au lancement.</Notice></div>}
+      {m.status === "replay_needed" && (
+        <div className="lg:col-span-2">
+          <Notice tone="accent">
+            <strong>Match nul — départage nécessaire.</strong> Une nouvelle partie doit être planifiée et jouée jusqu&apos;à un vainqueur.
+            Seule la partie décisive compte : les scores ne s&apos;additionnent pas.
+          </Notice>
+        </div>
+      )}
+
+      <Glass className="p-6 md:p-8 lg:col-span-2">
+        <h2 className="display mb-1 text-3xl">Salon du match</h2>
+        <p className="mb-5 text-sm text-dim">
+          Les parties se jouent en <strong>match privé Valve</strong> dans CS2 : un capitaine crée la partie dans le jeu et partage ici son code.
+          Le site ne crée ni ne contrôle aucune partie. Visible seulement par les deux équipes et l&apos;organisation.
+        </p>
+        {code && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-charge/8 px-4 py-3 ring-1 ring-inset ring-charge/30">
+            <span className="eyebrow text-charge">Code du match privé</span>
+            <code className="tabular select-all text-lg">{code.body}</code>
+            <span className="text-xs text-dim">partagé par {code.team_id ? name(code.team_id) : "l'organisation"} · {formatDateTime(code.created_at)}</span>
+          </div>
+        )}
+        <ol className="mb-5 grid max-h-96 gap-2 overflow-y-auto" aria-label="Messages">
+          {messages.length === 0 && <li className="text-sm text-dim">Aucun message.</li>}
+          {messages.map((x) => (
+            <li key={x.id} className={cx("rounded-xl px-4 py-2 text-sm", x.team_id === null ? "bg-steel/10" : x.team_id === myTeam ? "bg-charge/8" : "bg-white/[0.03]")}>
+              <span className="text-xs text-dim">{x.team_id ? name(x.team_id) : "Organisation"} · {formatDateTime(x.created_at)}{x.is_code ? " · code de partie" : ""}</span>
+              <p className="whitespace-pre-line">{x.body}</p>
+            </li>
+          ))}
+        </ol>
+        {(myTeam || admin) && (
+          <RpcForm fn="post_match_message" fixed={{ p_match: m.id }} submit="Envoyer" success="Message envoyé." resetOnSuccess className="sm:grid-cols-1"
+            fields={[
+              { name: "p_body", label: "Message", type: "textarea", required: true },
+              ...((iCaptain || admin) ? [{ name: "p_is_code", label: "C'est le code du match privé (affiché en évidence, jamais envoyé par e-mail)", type: "checkbox" as const }] : []),
+            ]} />
+        )}
+      </Glass>
       <Glass className="p-6 md:p-8">
         <h2 className="display mb-1 text-3xl">Planification</h2>
         <p className="mb-5 text-sm text-dim">{phaseDeadline ? `À jouer avant le ${formatDateTime(phaseDeadline)} (heure de Paris).` : "Heures de Paris."}</p>
@@ -144,9 +191,9 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
             );
           })}
         </ul>
-        {open && iCaptain && ["to_schedule", "proposal_pending", "postponed"].includes(m.status) && (
+        {open && launched && iCaptain && ["to_schedule", "proposal_pending", "postponed", "replay_needed"].includes(m.status) && (
           <>
-            <h3 className="mb-3 font-semibold">Proposer un créneau</h3>
+            <h3 className="mb-3 font-semibold">{m.status === "replay_needed" ? "Proposer un créneau pour la partie de départage" : "Proposer un créneau"}</h3>
             <RpcForm fn="propose_slot" fixed={{ p_match: m.id }} submit="Proposer" success="Proposition envoyée au capitaine adverse." resetOnSuccess
               fields={[
                 { name: "p_slot_local", label: "Date et heure (Paris)", type: "datetime-local", required: true },
@@ -154,7 +201,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
               ]} />
           </>
         )}
-        {open && iCaptain && m.status === "scheduled" && (
+        {open && launched && iCaptain && m.status === "scheduled" && (
           <>
             <h3 className="mb-3 font-semibold">Demander un report</h3>
             <RpcForm fn="request_postponement" fixed={{ p_match: m.id }} submit="Demander le report" resetOnSuccess
@@ -169,17 +216,31 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
 
       <Glass className="p-6 md:p-8">
         <h2 className="display mb-5 text-3xl">Résultat</h2>
+        {games.length > 0 && (
+          <ol className="mb-6 grid gap-2" aria-label="Parties jouées">
+            {games.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-4 py-2 text-sm">
+                <span>Partie n° {g.game_no} · {g.maps.map((x) => `${x.map ?? "?"} ${x.a}-${x.b}`).join(", ")}{g.team_id === null ? " · décision de l'organisation" : ""}</span>
+                <Badge tone={g.status === "confirmed" ? (g.winner_id ? "good" : "accent") : g.status === "contested" ? "bad" : "muted"}>
+                  {g.status === "pending" ? "En attente de confirmation" : g.status === "contested" ? "Contestée" : g.winner_id ? `Gagnée par ${name(g.winner_id)}` : "Match nul"}
+                </Badge>
+              </li>
+            ))}
+          </ol>
+        )}
         {pendingResult && (
           <div className="mb-6 grid gap-3">
             <Notice tone="accent">
-              Déclaré par {name(pendingResult.team_id)} : <strong>{a.name} {pendingResult.score_a} – {pendingResult.score_b} {b.name}</strong>
+              Partie n° {pendingResult.game_no} déclarée par {name(pendingResult.team_id)} : <strong>{a.name} {pendingResult.score_a} – {pendingResult.score_b} {b.name}</strong>
+              {!pendingResult.winner_id && " (match nul)"}
               {pendingResult.maps.length > 1 && <> ({pendingResult.maps.map((x) => `${x.a}-${x.b}`).join(", ")})</>}
               {pendingResult.comment && <span className="mt-1 block text-dim">« {pendingResult.comment} »</span>}
             </Notice>
             {iCaptain && pendingResult.team_id !== myTeam && (
               <>
-                <RpcButton fn="respond_result" args={{ p_result: pendingResult.id, p_confirm: true }} label="Confirmer ce résultat" variant="primary"
-                  confirm="Confirmer ce score ? Le classement sera mis à jour immédiatement." success="Résultat confirmé." />
+                <RpcButton fn="respond_result" args={{ p_result: pendingResult.id, p_confirm: true }} label="Confirmer cette partie" variant="primary"
+                  confirm={pendingResult.winner_id ? "Confirmer ce score ? Le classement sera mis à jour immédiatement." : "Confirmer ce match nul ? Une partie de départage sera à planifier."}
+                  success="Partie confirmée." />
                 <RpcForm fn="respond_result" fixed={{ p_result: pendingResult.id, p_confirm: false }} submit="Contester" className="sm:grid-cols-1"
                   confirm="Contester ce résultat ? Le match passera en litige et l'organisation tranchera."
                   fields={[{ name: "p_comment", label: "Pourquoi contestez-vous ?", type: "textarea", required: true, hint: "5 caractères au moins. Ajoutez une capture si possible." }]} />
@@ -189,8 +250,8 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
           </div>
         )}
         {m.status === "disputed" && <div className="mb-6"><Notice tone="bad">Match en litige : l&apos;organisation va trancher.</Notice></div>}
-        {open && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
-          <DeclareResult matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} />
+        {open && launched && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
+          <DeclareResult matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} pool={settings?.map_pool ?? []} />
         )}
         {!open && <p className="text-sm text-dim">Match terminé{m.is_forfeit ? " par forfait" : ""}.</p>}
 
@@ -230,7 +291,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
             <summary className="cursor-pointer text-sm text-charge">Signaler un problème à l&apos;organisation</summary>
             <div className="mt-4">
               <RpcForm fn="open_dispute" fixed={{ p_match: m.id }} submit="Envoyer le signalement" resetOnSuccess
-                confirm="Le match sera mis en litige jusqu'à la décision de l'organisation. Envoyer ?"
+                confirm="Envoyer ce signalement à l'organisation ? Un litige de résultat, une absence ou une demande de forfait bloquent le match jusqu'à sa décision ; aucun forfait n'est automatique."
                 success="Signalement envoyé à l'organisation."
                 fields={[
                   { name: "p_kind", label: "Type", type: "select", required: true, defaultValue: "other", options: Object.entries(DISPUTE_KIND).map(([value, label]) => ({ value, label })) },

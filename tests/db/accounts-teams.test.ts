@@ -82,6 +82,17 @@ describe("inscription et profil", () => {
     expect(await ko(admin.db, "admin_set_player_active", { p_profile: admin.id, p_active: false })).toMatch(/propre compte/);
   });
 
+  it("réglages du site : l'administration les modifie (journalisé), un joueur non", async () => {
+    const player = await makeUser();
+    expect(await ko(player.db, "admin_update_site_config", { p: { keep_awake: false } })).toMatch(/administrat/i);
+    const before = await ok<{ keep_awake: boolean }>(admin.db, "admin_site_config");
+    await ok(admin.db, "admin_update_site_config", { p: { keep_awake: !before.keep_awake } });
+    expect((await ok<{ keep_awake: boolean }>(admin.db, "admin_site_config")).keep_awake).toBe(!before.keep_awake);
+    await ok(admin.db, "admin_update_site_config", { p: { keep_awake: before.keep_awake } });
+    const [log] = await sql<{ n: number }>("select count(*)::int as n from public.audit_logs where action = 'site.config' and actor_id = $1", [admin.id]);
+    expect(log.n).toBe(2);
+  });
+
   it("seul le super-administrateur nomme ou retire les administrateurs", async () => {
     const boss = await makeUser({ superadmin: true });
     const u = await makeUser();

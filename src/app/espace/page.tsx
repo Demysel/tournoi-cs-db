@@ -36,6 +36,7 @@ export default async function EspacePage() {
     ...((props ?? []) as Proposal[]).filter((p) => p.team_id !== team?.id).map((p) => ({ match: p.match_id, text: p.kind === "postpone" ? "Demande de report à examiner" : `Créneau proposé : ${formatDateTime(p.slot_at)}` })),
     ...((results ?? []) as Result[]).filter((r) => r.team_id !== team?.id).map((r) => ({ match: r.match_id, text: "Résultat déclaré par l'adversaire : à confirmer ou contester" })),
     ...open.filter((m) => m.status === "to_schedule").map((m) => ({ match: m.id, text: "Match à planifier : proposez un créneau" })),
+    ...open.filter((m) => m.status === "replay_needed").map((m) => ({ match: m.id, text: "Match nul : planifiez la partie de départage" })),
   ];
 
   return (

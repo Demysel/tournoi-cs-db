@@ -3,13 +3,14 @@ import { GitFork } from "lucide-react";
 import { Bracket } from "@/components/competition";
 import { NoTournament } from "@/components/none";
 import { Empty, PageHeader } from "@/components/ui";
-import { getBoard, getTeams, getTournament } from "@/lib/data";
+import { getBoard, getTeams, getTournament, editionOf } from "@/lib/data";
 import { FORMAT } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Playoffs" };
 
-export default async function PlayoffsPage() {
-  const current = await getTournament();
+export default async function PlayoffsPage({ searchParams }: PageProps<"/playoffs">) {
+  const edition = await editionOf(searchParams);
+  const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Phase finale" title="Playoffs" /><NoTournament /></>;
   const [board, teams] = await Promise.all([getBoard(current.tournament.id), getTeams()]);
   const s = current.settings;

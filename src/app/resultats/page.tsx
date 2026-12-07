@@ -3,12 +3,13 @@ import { Swords } from "lucide-react";
 import { MatchCard } from "@/components/competition";
 import { NoTournament } from "@/components/none";
 import { Empty, PageHeader } from "@/components/ui";
-import { getBoard, getTeams, getTournament, matchLabel } from "@/lib/data";
+import { getBoard, getTeams, getTournament, matchLabel, editionOf } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Résultats" };
 
-export default async function ResultatsPage() {
-  const current = await getTournament();
+export default async function ResultatsPage({ searchParams }: PageProps<"/resultats">) {
+  const edition = await editionOf(searchParams);
+  const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Résultats" title="Résultats" /><NoTournament /></>;
   const [board, teams] = await Promise.all([getBoard(current.tournament.id), getTeams()]);
   const done = board.matches

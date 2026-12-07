@@ -20,7 +20,7 @@ export default async function AdminInscriptionsPage() {
   const order = { pending: 0, approved: 1, rejected: 2, withdrawn: 3 };
   const regs = [...board.registrations].sort((a, b) => order[a.status] - order[b.status] || a.created_at.localeCompare(b.created_at));
   const engaged = new Set(board.registrations.filter((r) => r.status !== "withdrawn").map((r) => r.team_id));
-  const free = [...teams.values()].filter((x) => !engaged.has(x.id)).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const free = [...teams.values()].filter((x) => x.tournament_id === t.id && !engaged.has(x.id)).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const approved = regs.filter((r) => r.status === "approved").length;
 
   return (

@@ -2,16 +2,28 @@ import type { Metadata } from "next";
 import Markdown from "react-markdown";
 import { ScrollText } from "lucide-react";
 import { NoTournament } from "@/components/none";
-import { Empty, Glass, PageHeader } from "@/components/ui";
-import { getPublishedRules, getTournament } from "@/lib/data";
-import { formatDateTime } from "@/lib/format";
+import { Empty, Glass, Notice, PageHeader } from "@/components/ui";
+import { getPublishedRules, getTournament, editionOf } from "@/lib/data";
+import { FORMAT, RANK_CRITERIA, formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Règlement" };
 
-export default async function ReglementPage() {
-  const current = await getTournament();
+export default async function ReglementPage({ searchParams }: PageProps<"/reglement">) {
+  const edition = await editionOf(searchParams);
+  const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Règlement" title="Règlement" /><NoTournament /></>;
   const rules = await getPublishedRules(current.tournament.id);
+  const s = current.settings;
+  const params: [string, string][] = [
+    ["Composition", `${s.starters} titulaires, ${s.max_substitutes} remplaçant(s) au maximum ; ${s.min_players} joueurs minimum pour disputer un match`],
+    ["Équipes", s.require_same_agency ? "Tous les joueurs d'une équipe appartiennent à la même agence" : "Les équipes peuvent réunir des joueurs de plusieurs agences"],
+    ["Date limite des effectifs", s.roster_deadline ? `${formatDateTime(s.roster_deadline)} ; ensuite, tout changement est demandé par le capitaine et validé par l'organisation` : "Clôture des inscriptions ; ensuite, tout changement est demandé par le capitaine et validé par l'organisation"],
+    ["Formats", `Poules en ${FORMAT[s.group_format]}, phase finale en ${FORMAT[s.playoff_format]}, finale en ${FORMAT[s.final_format]}${s.third_place_match ? ", match pour la 3e place" : ""}`],
+    ["Classement des poules", s.ranking_criteria.map((c, i) => `${i + 1}. ${RANK_CRITERIA[c] ?? c}`).join(" · ")],
+    ["Qualification", `${s.qualifiers_per_group} qualifié(s) par poule`],
+    ["Cartes", s.map_pool.length ? s.map_pool.join(", ") : "Pool de cartes non encore défini"],
+    ["Délai de réponse", `${s.response_hours} h pour répondre à une proposition ou confirmer un résultat`],
+  ];
   return (
     <>
       <PageHeader eyebrow={current.tournament.name} title="Règlement">
@@ -29,6 +41,15 @@ export default async function ReglementPage() {
             </ol>
           </nav>
           <div className="space-y-4">
+            <Glass className="p-6 md:p-8">
+              <h2 className="display mb-4 text-3xl">Paramètres de l&apos;édition</h2>
+              <dl className="grid gap-3 text-sm sm:grid-cols-[12rem_1fr]">
+                {params.map(([k, v]) => <div key={k} className="contents"><dt className="text-dim">{k}</dt><dd>{v}</dd></div>)}
+                {s.substitution_rules && <div className="contents"><dt className="text-dim">Remplacements</dt><dd className="whitespace-pre-line">{s.substitution_rules}</dd></div>}
+                {s.match_rules && <div className="contents"><dt className="text-dim">Paramètres de match</dt><dd className="whitespace-pre-line">{s.match_rules}</dd></div>}
+              </dl>
+            </Glass>
+            {rules.change_note && <Notice tone="accent">Modification exceptionnelle (version {rules.version}) : {rules.change_note}</Notice>}
             {rules.sections.map((s, i) => (
               <Glass key={i} id={`art-${i + 1}`} className="scroll-mt-28 p-6 md:p-8">
                 <h2 className="display mb-3 text-3xl"><span className="tabular mr-3 text-charge">{i + 1}</span>{s.title}</h2>

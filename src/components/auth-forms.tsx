@@ -9,6 +9,7 @@ import type { Agency } from "@/lib/types";
 import { Button, Field, Input, Notice, Select } from "./ui";
 
 const STEAM_ID = /^7656119\d{10}$/;
+const STEAM_URL = /^https:\/\/steamcommunity\.com\/(id|profiles)\/[A-Za-z0-9_-]{2,64}\/?$/;
 
 export function authMessage(e: Pick<AuthError, "code" | "message" | "status">) {
   switch (e.code) {
@@ -97,12 +98,13 @@ export function SignupForm({ agencies }: { agencies: Agency[] }) {
         if (v("password") !== v("password2")) return "Les deux mots de passe ne sont pas identiques.";
         if (v("steam_name").length < 2) return "Le pseudo Steam doit contenir au moins 2 caractères.";
         if (v("steam_id64") && !STEAM_ID.test(v("steam_id64"))) return "Le SteamID64 compte 17 chiffres et commence par 7656119.";
+        if (v("steam_profile_url") && !STEAM_URL.test(v("steam_profile_url"))) return "Le lien Steam a la forme https://steamcommunity.com/profiles/… ou https://steamcommunity.com/id/…";
         if (!fd.get("privacy")) return "Vous devez accepter la politique de confidentialité.";
         const { error } = await supabaseBrowser().auth.signUp({
           email: v("email"),
           password: v("password"),
           options: {
-            data: { first_name: v("first_name"), last_name: v("last_name"), steam_name: v("steam_name"), steam_id64: v("steam_id64") || null, agency_id: v("agency_id") || null },
+            data: { first_name: v("first_name"), last_name: v("last_name"), steam_name: v("steam_name"), steam_id64: v("steam_id64") || null, steam_profile_url: v("steam_profile_url") || null, agency_id: v("agency_id") || null },
           },
         });
         if (error) return authMessage(error);
@@ -125,6 +127,9 @@ export function SignupForm({ agencies }: { agencies: Agency[] }) {
         <Field label="Pseudo Steam" hint="Affiché publiquement."><Input name="steam_name" required minLength={2} maxLength={32} /></Field>
         <Field label="SteamID64 (facultatif)" hint="17 chiffres, ex. 7656119…"><Input name="steam_id64" inputMode="numeric" pattern="7656119[0-9]{10}" /></Field>
       </div>
+      <Field label="Lien du profil Steam (facultatif)" hint="Nécessaire avec le SteamID64 pour inscrire une équipe ; vérifié à la main par l'organisation.">
+        <Input name="steam_profile_url" type="url" placeholder="https://steamcommunity.com/profiles/…" />
+      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Mot de passe" hint="8 caractères au moins."><Input name="password" type="password" autoComplete="new-password" required minLength={8} /></Field>
         <Field label="Confirmation"><Input name="password2" type="password" autoComplete="new-password" required minLength={8} /></Field>

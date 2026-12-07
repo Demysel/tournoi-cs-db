@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Markdown from "react-markdown";
 import { NoTournament } from "@/components/none";
 import { Badge, Glass, LinkButton, PageHeader } from "@/components/ui";
-import { getBoard, getTournament } from "@/lib/data";
+import { getBoard, getTournament, editionOf } from "@/lib/data";
 import { FORMAT, TOURNAMENT_STATUS, formatDateTime, plural } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Le tournoi" };
 
-export default async function TournoiPage() {
-  const current = await getTournament();
+export default async function TournoiPage({ searchParams }: PageProps<"/tournoi">) {
+  const edition = await editionOf(searchParams);
+  const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Le tournoi" title="Présentation" /><NoTournament /></>;
   const { tournament: t, settings: s } = current;
   const board = await getBoard(t.id);

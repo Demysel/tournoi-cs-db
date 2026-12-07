@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { Badge, Empty, LinkButton, PageHeader, TeamMark } from "@/components/ui";
-import { getAgencies, getBoard, getRosters, getTeams, getTournament } from "@/lib/data";
+import { getAgencies, getBoard, getRosters, getTeams, getTournament, editionOf } from "@/lib/data";
 import type { Registration, Team } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Équipes" };
@@ -14,12 +14,13 @@ const REG: Record<Registration["status"], { label: string; tone: "good" | "accen
   withdrawn: { label: "Désinscrite", tone: "muted" },
 };
 
-export default async function EquipesPage() {
-  const [teams, agencies, rosters, current] = await Promise.all([getTeams(), getAgencies(), getRosters(), getTournament()]);
+export default async function EquipesPage({ searchParams }: PageProps<"/equipes">) {
+  const edition = await editionOf(searchParams);
+  const [teams, agencies, rosters, current] = await Promise.all([getTeams(), getAgencies(), getRosters(), getTournament(edition)]);
   const regs = current ? (await getBoard(current.tournament.id)).registrations : [];
   const regOf = new Map(regs.map((r) => [r.team_id, r]));
   const agencyName = new Map(agencies.map((a) => [a.id, a.name]));
-  const all = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const all = [...teams.values()].filter((t) => t.tournament_id === current?.tournament.id).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const engaged = all.filter((t) => ["approved", "pending"].includes(regOf.get(t.id)?.status ?? ""));
   const others = all.filter((t) => !engaged.includes(t));
 

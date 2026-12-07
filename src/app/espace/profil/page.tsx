@@ -22,7 +22,7 @@ export default async function ProfilPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Glass className="p-6 md:p-8 lg:col-span-2">
           <h2 className="mb-1 text-lg font-semibold">Mes informations</h2>
-          <p className="mb-6 text-sm text-dim">Le pseudo Steam et l&apos;agence sont publics ; nom, prénom et SteamID64 ne sont visibles que par vos coéquipiers et l&apos;organisation.</p>
+          <p className="mb-6 text-sm text-dim">Le pseudo Steam et l&apos;agence sont publics ; nom, prénom, SteamID64 et lien Steam ne sont visibles que par vos coéquipiers et l&apos;organisation.</p>
           <RpcForm
             fn="update_my_profile"
             submit="Enregistrer"
@@ -31,7 +31,9 @@ export default async function ProfilPage() {
               { name: "p_first_name", label: "Prénom", required: true, defaultValue: priv?.first_name },
               { name: "p_last_name", label: "Nom", required: true, defaultValue: priv?.last_name },
               { name: "p_steam_name", label: "Pseudo Steam", required: true, defaultValue: v.profile.steam_name },
-              { name: "p_steam_id64", label: "SteamID64 (facultatif)", defaultValue: priv?.steam_id64, placeholder: "7656119…", hint: "17 chiffres." },
+              { name: "p_steam_id64", label: "SteamID64", defaultValue: priv?.steam_id64, placeholder: "7656119…", hint: "17 chiffres. Obligatoire pour inscrire l'équipe." },
+              { name: "p_steam_profile_url", label: "Lien du profil Steam", defaultValue: priv?.steam_profile_url, placeholder: "https://steamcommunity.com/profiles/…",
+                hint: priv?.steam_verified_at ? "Vérifié par l'organisation. Le modifier annule la vérification." : "Vérifié à la main par l'organisation (pas de connexion Steam). Obligatoire pour inscrire l'équipe." },
               { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencies.map((a) => ({ value: a.id, label: a.name })) },
             ]}
           />

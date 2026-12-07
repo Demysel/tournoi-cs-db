@@ -1,4 +1,4 @@
-// Parcours complet : équipe créée et inscrite par l'interface, validation et poules par l'administration,
+// Parcours complet : équipe créée et inscrite par l'interface, clôture, tirage au sort validé et lancement par l'administration,
 // match planifié, déclaré, confirmé ; litige tranché ; finale jouée ; champion au palmarès.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeSql, makeAgency, makeOpenTournament, makeTeam, makeUser, ok, publishedRules, sql, uid } from "../db/helpers";
@@ -42,21 +42,26 @@ test("du compte au palmarès", async ({ browser }) => {
   await expect(cap.getByText(/en attente de validation/).first()).toBeVisible();
 
   // 3. Une équipe adverse, inscrite et validée par l'API
-  const rival = await makeTeam(agency);
+  const rival = await makeTeam(agency, 0, tournament);
   const rules = await publishedRules(admin.db, tournament);
   const reg = await ok<string>(rival.captain.db, "register_team", { p_tournament: tournament, p_team: rival.teamId, p_rules_id: rules });
   await ok(admin.db, "admin_decide_registration", { p_registration: reg, p_approve: true });
 
-  // 4. L'administration valide, ferme les inscriptions et lance les poules
+  // 4. L'administration valide, clôture, tire au sort, valide le tirage puis lance la compétition
   const adm = await as(browser, admin.email);
   await adm.goto("/admin/inscriptions");
   await adm.getByRole("button", { name: "Valider", exact: true }).click();
   await expect(adm.getByText("Inscription validée.")).toBeVisible();
   await adm.goto("/admin/tournoi");
-  await confirmClick(adm, "→ Inscriptions fermées");
-  await expect(adm.getByText("Statut mis à jour.")).toBeVisible();
+  await confirmClick(adm, "Clôturer les inscriptions");
+  await expect(adm.getByText("Inscriptions clôturées.")).toBeVisible();
   await adm.goto("/admin/poules");
-  await adm.getByRole("button", { name: "Lancer la phase de poules" }).click();
+  await adm.getByRole("button", { name: "Lancer le tirage au sort" }).click();
+  await confirmClick(adm, /Valider le tirage/);
+  await expect(adm.getByText("Tirage validé : poules et matchs créés.")).toBeVisible();
+  await adm.reload();
+  await confirmClick(adm, "Lancer la compétition");
+  await expect(adm.getByText("Compétition lancée.")).toBeVisible();
   await expect(adm.getByRole("heading", { name: "Poule A" })).toBeVisible();
 
   // 5. Planification : proposition par un capitaine, acceptation par l'autre
@@ -74,6 +79,7 @@ test("du compte au palmarès", async ({ browser }) => {
   // 6. Résultat contesté → litige, jamais compté au classement
   const capIsA = match.team_a_id !== rival.teamId;
   const fill = async (page: Page, scoreCaptain: number, scoreRival: number) => {
+    await page.getByLabel("Carte jouée 1").fill("Mirage");
     const labels = await page.getByLabel(/Manches de .*, carte 1/).all();
     await labels[0].fill(String(capIsA ? scoreCaptain : scoreRival));
     await labels[1].fill(String(capIsA ? scoreRival : scoreCaptain));
@@ -81,8 +87,8 @@ test("du compte au palmarès", async ({ browser }) => {
   await cap.goto(`/matchs/${match.id}`);
   await fill(cap, 13, 4);
   await expect(cap.getByText(`Vainqueur : ${teamName}`)).toBeVisible();
-  await cap.getByRole("button", { name: "Déclarer le résultat" }).click();
-  await expect(cap.getByText(/Résultat envoyé/)).toBeVisible();
+  await cap.getByRole("button", { name: "Déclarer la partie" }).click();
+  await expect(cap.getByText(/Partie déclarée/)).toBeVisible();
   await riv.goto(`/matchs/${match.id}`);
   await riv.getByLabel("Pourquoi contestez-vous ?").fill("Le score réel était 13-11, capture à l'appui.");
   await riv.getByRole("button", { name: "Contester" }).click();
@@ -94,15 +100,17 @@ test("du compte au palmarès", async ({ browser }) => {
   // 7. L'administration tranche et saisit le score officiel
   await adm.goto("/admin/litiges");
   const dispute = adm.locator("div.glass", { hasText: "Le score réel était 13-11" }).first();
-  await dispute.getByLabel("Décision expliquée aux équipes").fill("Capture vérifiée : 13-11.");
+  await dispute.getByLabel("Décision motivée, expliquée aux équipes").fill("Capture vérifiée : 13-11.");
   await dispute.getByRole("button", { name: "Signalement fondé" }).click();
   await expect(adm.getByText("Litige clos.")).toBeVisible();
   await adm.goto(`/admin/matchs?match=${match.id}`);
+  await adm.getByLabel("Carte jouée 1").fill("Mirage");
   const inputs = await adm.getByLabel(/Manches de .*, carte 1/).all();
   await inputs[0].fill(capIsA ? "13" : "11");
   await inputs[1].fill(capIsA ? "11" : "13");
-  await adm.getByRole("button", { name: "Enregistrer le résultat officiel" }).click();
-  await expect(adm.getByText(/Résultat enregistré/)).toBeVisible();
+  await adm.getByLabel("Justification de la décision").fill("Score vérifié sur capture après litige.");
+  await adm.getByRole("button", { name: "Enregistrer la décision" }).click();
+  await expect(adm.getByText("Décision enregistrée.")).toBeVisible();
 
   // 8. Classement public à jour
   const pub = await (await browser.newContext()).newPage();
@@ -121,8 +129,11 @@ test("du compte au palmarès", async ({ browser }) => {
   const maps = await adm.getByLabel(/Manches de .*, carte/).all();
   const scores = capFinalA ? ["13", "7", "13", "9"] : ["7", "13", "9", "13"];
   for (const [i, v] of scores.entries()) await maps[i].fill(v);
-  await adm.getByRole("button", { name: "Enregistrer le résultat officiel" }).click();
-  await expect(adm.getByText(/Résultat enregistré/)).toBeVisible();
+  await adm.getByLabel("Carte jouée 1").fill("Inferno");
+  await adm.getByLabel("Carte jouée 2").fill("Nuke");
+  await adm.getByLabel("Justification de la décision").fill("Finale jouée en présence de l'organisation.");
+  await adm.getByRole("button", { name: "Enregistrer la décision" }).click();
+  await expect(adm.getByText("Décision enregistrée.")).toBeVisible();
 
   await pub.goto("/palmares");
   await expect(pub.getByText(teamName)).toBeVisible();

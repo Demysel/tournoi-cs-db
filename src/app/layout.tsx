@@ -5,6 +5,8 @@ import "./globals.css";
 import { Nav, Logo } from "@/components/nav";
 import { getViewer } from "@/lib/data";
 import { Toaster } from "@/components/rpc";
+import { Suspense } from "react";
+import { EditionNote } from "@/components/edition-note";
 
 const saira = localFont({ src: "./fonts/saira.woff2", variable: "--font-saira", weight: "100 900", display: "swap", declarations: [{ prop: "font-stretch", value: "50% 125%" }] });
 const instrument = localFont({ src: "./fonts/instrument-sans.woff2", variable: "--font-instrument", weight: "400 700", display: "swap" });
@@ -31,6 +33,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {viewer && !viewer.profile.is_active && (
           <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-bad">Votre compte est désactivé : vous pouvez consulter le site mais plus agir. Contactez l&apos;organisation.</p>
         )}
+        {viewer?.adminExpired && (
+          <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-charge">
+            Votre session d&apos;administration a plus de 12 h : déconnectez-vous puis reconnectez-vous pour retrouver vos droits d&apos;administration.
+          </p>
+        )}
+        <Suspense><EditionNote /></Suspense>
         <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-10 md:px-6 md:pt-16">{children}</main>
         <Toaster />
         <footer className="border-t border-line">
@@ -43,6 +51,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/calendrier" className="hover:text-ink">Calendrier</Link>
               <Link href="/resultats" className="hover:text-ink">Résultats</Link>
               <Link href="/palmares" className="hover:text-ink">Palmarès</Link>
+              <Link href="/annonces" className="hover:text-ink">Annonces</Link>
               <Link href="/reglement" className="hover:text-ink">Règlement</Link>
               <Link href="/confidentialite" className="hover:text-ink">Confidentialité</Link>
             </nav>

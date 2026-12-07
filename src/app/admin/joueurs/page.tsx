@@ -1,27 +1,28 @@
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, PageHeader } from "@/components/ui";
-import { getAgencies, getTeams } from "@/lib/data";
+import { getAgencies, getTeams, getViewer } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Joueurs" };
 
 type Player = {
-  id: string; steam_name: string; agency_id: string | null; role: "player" | "admin"; is_active: boolean; first_name: string | null; last_name: string | null;
-  steam_id64: string | null; email: string; email_confirmed: boolean; last_sign_in_at: string | null; team_id: string | null; created_at: string;
+  id: string; steam_name: string; agency_id: string | null; role: "player" | "admin" | "superadmin"; is_active: boolean; first_name: string | null; last_name: string | null;
+  steam_id64: string | null; steam_profile_url: string | null; steam_verified: boolean; email: string; email_confirmed: boolean; last_sign_in_at: string | null; team_id: string | null; created_at: string;
 };
 
 export default async function AdminJoueursPage({ searchParams }: PageProps<"/admin/joueurs">) {
   const q = String((await searchParams).q ?? "").trim().toLowerCase();
   const supabase = await createClient();
-  const [{ data, error }, agencies, teams] = await Promise.all([supabase.rpc("admin_list_players"), getAgencies(), getTeams()]);
+  const [{ data, error }, agencies, teams, viewer] = await Promise.all([supabase.rpc("admin_list_players"), getAgencies(), getTeams(), getViewer()]);
   const agency = new Map(agencies.map((a) => [a.id, a.name]));
   const all = (data ?? []) as Player[];
   const players = q ? all.filter((p) => [p.steam_name, p.first_name, p.last_name, p.email].some((x) => x?.toLowerCase().includes(q))) : all;
 
   return (
     <>
-      <PageHeader eyebrow="Administration" title="Joueurs">{all.length} comptes. Les données personnelles affichées ici sont réservées à l&apos;organisation.</PageHeader>
+      <PageHeader eyebrow="Administration" title="Joueurs">{all.length} comptes. Les données personnelles affichées ici sont réservées à l&apos;organisation.
+        La vérification Steam est manuelle (aucune connexion Steam automatique). Seul le super-administrateur nomme les administrateurs.</PageHeader>
       {error && <p className="mb-4 text-bad">{error.message}</p>}
       <form className="mb-6 flex gap-2" action="/admin/joueurs">
         <input name="q" defaultValue={q} placeholder="Rechercher (pseudo, nom, e-mail)" aria-label="Rechercher un joueur"
@@ -40,7 +41,9 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
                     {p.agency_id ? agency.get(p.agency_id) : "Sans agence"} · {p.team_id ? teams.get(p.team_id)?.name : "Sans équipe"} · inscrit le {formatDateTime(p.created_at)} · dernière connexion {formatDateTime(p.last_sign_in_at)}
                   </span>
                 </span>
+                {p.role === "superadmin" && <Badge tone="accent">Super-admin</Badge>}
                 {p.role === "admin" && <Badge tone="accent">Admin</Badge>}
+                {p.steam_verified ? <Badge tone="good">Steam vérifié</Badge> : <Badge>Steam à vérifier</Badge>}
                 {!p.email_confirmed && <Badge tone="muted">E-mail non confirmé</Badge>}
                 {!p.is_active && <Badge tone="bad">Désactivé</Badge>}
               </summary>
@@ -51,14 +54,23 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
                     { name: "p_first_name", label: "Prénom", required: true, defaultValue: p.first_name },
                     { name: "p_last_name", label: "Nom", required: true, defaultValue: p.last_name },
                     { name: "p_steam_id64", label: "SteamID64", defaultValue: p.steam_id64 },
+                    { name: "p_steam_profile_url", label: "Lien du profil Steam", defaultValue: p.steam_profile_url, placeholder: "https://steamcommunity.com/profiles/…", wide: true },
                     { name: "p_agency_id", label: "Agence", type: "select", defaultValue: p.agency_id, options: agencies.map((a) => ({ value: a.id, label: a.name })) },
                   ]} />
                 <div className="flex flex-wrap gap-2">
                   <RpcButton fn="admin_set_player_active" args={{ p_profile: p.id, p_active: !p.is_active }} label={p.is_active ? "Désactiver le compte" : "Réactiver le compte"}
                     variant={p.is_active ? "danger" : "glass"} confirm={p.is_active ? `Désactiver ${p.steam_name} ? Il ne pourra plus agir sur le site.` : undefined} />
-                  <RpcButton fn="admin_set_role" args={{ p_profile: p.id, p_role: p.role === "admin" ? "player" : "admin" }}
-                    label={p.role === "admin" ? "Retirer le rôle administrateur" : "Nommer administrateur"} variant="ghost"
-                    confirm={p.role === "admin" ? `Retirer les droits d'administration à ${p.steam_name} ?` : `Donner tous les droits d'administration à ${p.steam_name} ?`} />
+                  {p.steam_profile_url && (
+                    <a href={p.steam_profile_url} target="_blank" rel="noreferrer" className="glass inline-flex h-11 items-center !rounded-full px-5 text-sm hover:bg-white/10">Ouvrir le profil Steam</a>
+                  )}
+                  <RpcButton fn="admin_verify_steam" args={{ p_profile: p.id, p_verified: !p.steam_verified }}
+                    label={p.steam_verified ? "Annuler la vérification Steam" : "Marquer Steam vérifié"} variant="ghost"
+                    confirm={p.steam_verified ? undefined : "Avez-vous vérifié à la main que le lien et le SteamID64 correspondent bien à ce joueur ?"} success="Vérification Steam enregistrée." />
+                  {viewer?.isSuperadmin && p.role !== "superadmin" && (
+                    <RpcButton fn="admin_set_role" args={{ p_profile: p.id, p_role: p.role === "admin" ? "player" : "admin" }}
+                      label={p.role === "admin" ? "Retirer le rôle administrateur" : "Nommer administrateur"} variant="ghost"
+                      confirm={p.role === "admin" ? `Retirer les droits d'administration à ${p.steam_name} ?` : `Donner les droits d'administration à ${p.steam_name} ?`} />
+                  )}
                 </div>
               </div>
             </details>

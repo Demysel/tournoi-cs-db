@@ -9,6 +9,8 @@ import type { Tournament } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Palmarès" };
 
+const LINKS = [["/poules", "Poules"], ["/playoffs", "Phase finale"], ["/resultats", "Résultats"], ["/equipes", "Équipes"], ["/reglement", "Règlement"]] as const;
+
 export default async function PalmaresPage() {
   const supabase = await createClient();
   const [{ data }, teams] = await Promise.all([
@@ -31,6 +33,9 @@ export default async function PalmaresPage() {
                   <div className="flex-1">
                     <p className="eyebrow mb-1">{t.ends_at ? formatDate(t.ends_at) : formatDate(t.updated_at)}</p>
                     <h2 className="display text-4xl">{t.name}</h2>
+                    <nav aria-label={`Consulter ${t.name}`} className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim">
+                      {LINKS.map(([href, label]) => <Link key={href} href={`${href}?edition=${t.slug}`} className="hover:text-ink">{label}</Link>)}
+                    </nav>
                   </div>
                   {champ ? (
                     <Link href={`/equipes/${champ.id}`} className="flex items-center gap-4 rounded-2xl bg-charge/10 px-5 py-3 ring-1 ring-charge/30 hover:bg-charge/15">

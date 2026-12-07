@@ -1,9 +1,10 @@
-import { GroupBuilder } from "@/components/admin-builders";
+import { DrawEditor } from "@/components/admin-builders";
 import { StandingsTable } from "@/components/competition";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Glass, Notice, PageHeader } from "@/components/ui";
 import { getBoard, getTeams, getTournament } from "@/lib/data";
-import { toParisInput } from "@/lib/format";
+import { formatDateTime, toParisInput } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Poules" };
 
@@ -18,15 +19,35 @@ export default async function AdminPoulesPage() {
 
   if (board.groups.length === 0) {
     const ready = ["registration_closed", "preparation"].includes(t.status);
+    const { data: draw } = await (await createClient()).from("draws").select("*").eq("tournament_id", t.id).maybeSingle();
+    const pending = board.registrations.filter((r) => r.status === "pending").length;
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Poules">{approved.length} équipes validées. Taille cible : {s.group_size} équipes par poule.</PageHeader>
-        {!ready && <div className="mb-6"><Notice tone="accent">Fermez d&apos;abord les inscriptions (onglet Tournoi) : les poules ne peuvent être créées qu&apos;ensuite.</Notice></div>}
-        {approved.length < 2 ? <Notice>Il faut au moins 2 équipes validées.</Notice> : (
-          <Glass className="p-6 md:p-8">
-            <GroupBuilder tournamentId={t.id} target={s.group_size} teams={approved.map((x) => ({ id: x.id, name: x.name, agencyId: x.agency_id }))} />
-          </Glass>
-        )}
+        <PageHeader eyebrow="Administration" title="Tirage au sort">
+          {approved.length} équipes validées · {s.group_count ? `${s.group_count} poules demandées` : `taille cible : ${s.group_size} équipes par poule`}.
+          Le tirage est fait par le serveur et journalisé ; vous pouvez le relancer ou le modifier, puis le valider.
+        </PageHeader>
+        <div className="grid gap-6">
+          {!ready && <Notice tone="accent">Clôturez d&apos;abord les inscriptions (onglet Éditions) : le tirage se fait après la clôture.</Notice>}
+          {ready && pending > 0 && <Notice tone="accent">Statuez d&apos;abord sur {pending} inscription(s) en attente (onglet Inscriptions).</Notice>}
+          {ready && approved.length < 2 && <Notice>Il faut au moins 2 équipes validées.</Notice>}
+          {ready && pending === 0 && approved.length >= 2 && (
+            <Glass className="p-6 md:p-8">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-dim">
+                  {draw ? `Tirage n° ${draw.runs} du ${formatDateTime(draw.updated_at)} — brouillon visible de l'administration seule.` : "Aucun tirage pour le moment."}
+                </p>
+                <RpcButton fn="admin_run_draw" args={{ p_tournament: t.id }} label={draw ? "Relancer le tirage" : "Lancer le tirage au sort"}
+                  variant={draw ? "glass" : "primary"} confirm={draw ? "Relancer le tirage ? Le brouillon actuel (et vos modifications) sera remplacé." : undefined}
+                  success="Tirage effectué." />
+              </div>
+              {draw && (
+                <DrawEditor key={`${draw.runs}-${draw.updated_at}`} tournamentId={t.id} initial={draw.groups}
+                  teams={approved.map((x) => ({ id: x.id, name: x.name, agencyId: x.agency_id }))} />
+              )}
+            </Glass>
+          )}
+        </div>
       </>
     );
   }
@@ -36,6 +57,13 @@ export default async function AdminPoulesPage() {
       <PageHeader eyebrow="Administration" title="Poules">
         Déplacer une équipe n&apos;est possible que si aucun résultat n&apos;existe dans les deux poules concernées (les matchs sont régénérés).
       </PageHeader>
+      {t.status === "preparation" && (
+        <Glass className="mb-8 flex flex-wrap items-center justify-between gap-4 p-6">
+          <p className="text-sm">Tirage validé, matchs créés. Les capitaines ne peuvent planifier et jouer qu&apos;après le lancement.</p>
+          <RpcButton fn="admin_set_tournament_status" args={{ p_tournament: t.id, p_status: "in_progress" }} label="Lancer la compétition" variant="primary"
+            confirm="Lancer la compétition ? Une annonce est envoyée à tous les joueurs." success="Compétition lancée." />
+        </Glass>
+      )}
       <div className="grid gap-6 xl:grid-cols-2">
         {board.groups.map((g) => {
           const rows = board.standings.filter((x) => x.group_id === g.id);

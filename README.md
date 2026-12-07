@@ -112,11 +112,14 @@ relancer un déploiement.
 2. Dans Supabase, *SQL Editor*, en remplaçant l'adresse :
 
 ```sql
-update public.profiles set role = 'admin'
+update public.profiles set role = 'superadmin'
 where id = (select id from auth.users where email = 'votre.adresse@exemple.fr');
 ```
 
-Ensuite, les administrateurs se nomment entre eux depuis *Administration → Joueurs*.
+Seul le super-administrateur nomme ou retire les administrateurs (*Administration → Joueurs*) ;
+le rôle de super-administrateur ne se donne ou ne se retire que par cette requête. Une session
+d'administration dure 12 h : au-delà, se déconnecter et se reconnecter. (À la mise à jour de
+l'addendum, l'administrateur déjà en place devient super-administrateur.)
 Cette requête n'est jamais enregistrée dans le dépôt.
 
 ### 4. Vérifications après mise en ligne
@@ -128,6 +131,10 @@ Cette requête n'est jamais enregistrée dans le dépôt.
 ### Bon à savoir (offres gratuites)
 
 - Render gratuit s'endort après environ 15 minutes sans visite (réveil en 30 à 60 s).
+  Deux tâches `pg_cron` tournent dans Supabase : `tournoi-reveil` (appel de `/api/ping`
+  toutes les 10 min, de 8 h à 22 h heure de Paris, si `app_config.keep_awake` est vrai) et
+  `tournoi-relances` (relances des capitaines, une par match et par jour au plus). Arrêter :
+  `select cron.unschedule('tournoi-reveil');`.
 - Supabase gratuit met en pause un projet sans activité pendant une semaine.
 
 ## Variables d'environnement

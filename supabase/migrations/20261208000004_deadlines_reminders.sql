@@ -273,6 +273,24 @@ begin
   return v_n;
 end $$;
 
+-- Correctif : PostgREST (pg_safeupdate) refuse un UPDATE sans WHERE ; la table n'a qu'une ligne.
+create or replace function public.admin_update_site_config(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_old private.app_config;
+begin
+  perform private.require_admin();
+  select * into v_old from private.app_config;
+  update private.app_config set
+    site_url = case when p ? 'site_url' then nullif(rtrim(btrim(p ->> 'site_url'), '/'), '') else site_url end,
+    mail_from = case when p ? 'mail_from' then nullif(btrim(p ->> 'mail_from'), '') else mail_from end,
+    mail_from_name = coalesce(nullif(btrim(p ->> 'mail_from_name'), ''), mail_from_name),
+    keep_awake = coalesce((p ->> 'keep_awake')::boolean, keep_awake),
+    updated_at = now()
+  where id = v_old.id;
+  perform private.audit('site.config', 'site', null, null,
+    jsonb_build_object('before', to_jsonb(v_old) - 'id', 'after', (select to_jsonb(c) - 'id' from private.app_config c)));
+end $$;
+
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('tournoi-relances', '7 * * * *', 'select private.send_reminders()');
 select cron.schedule('tournoi-reveil', '*/10 * * * *', 'select private.keep_awake()');

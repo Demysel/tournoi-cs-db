@@ -33,6 +33,17 @@ _Mis à jour à chaque étape importante._
       finale compris) ;
     - affichage mobile.
 
+- **Addendum 1 (local, testé ; pas encore en production).**
+  - Éditions (créer, dupliquer, ouvrir, clôturer, archiver, consulter les anciennes), équipes par édition.
+  - Super-administrateur, sessions d'administration de 12 h.
+  - Clôture des inscriptions, tirage au sort (aperçu, relance, modification, validation), lancement.
+  - Parties privées Valve : salon du match et code de partie, carte obligatoire, matchs nuls et départage.
+  - Déclaration / confirmation / contestation, décisions justifiées, dossier complet des litiges.
+  - Délais par match, prolongations, vue « À surveiller », relances quotidiennes, réveil 8 h–22 h (`pg_cron`).
+  - Demandes de changement d'effectif, lien Steam vérifié à la main, annonces publiques, réglages du site.
+  - Journal filtrable (équipe, joueur, match, auteur, action) avec avant / après.
+  - Tests : 12 unitaires, 33 d'intégration de la base, 5 parcours Playwright.
+
 ## Mise en production
 
 - **Supabase** : projet `tournoi-cs2` créé (région Paris), les 6 migrations appliquées.

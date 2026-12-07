@@ -6,8 +6,10 @@ import type { Agency, Group, Match, Profile, Registration, Round, Rules, Setting
 export type Viewer = {
   userId: string;
   profile: Profile;
-  isAdmin: boolean;
-  teamId: string | null;
+  isAdmin: boolean; // droits d'administration actifs (session de moins de 12 h)
+  isSuperadmin: boolean;
+  adminExpired: boolean; // administrateur dont la session a plus de 12 h : se reconnecter
+  teamId: string | null; // équipe dans l'édition courante
   isCaptain: boolean;
   unread: number;
 };
@@ -18,17 +20,22 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
   if (!userId) return null;
-  const [{ data: profile }, { data: member }, { count }] = await Promise.all([
+  const edition = (await getTournament())?.tournament.id ?? "00000000-0000-0000-0000-000000000000";
+  const [{ data: profile }, { data: member }, { count }, { data: admin }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).maybeSingle<Profile>(),
-    supabase.from("team_members").select("team_id, teams(captain_id)").eq("profile_id", userId).maybeSingle(),
+    supabase.from("team_members").select("team_id, teams(captain_id)").eq("profile_id", userId).eq("tournament_id", edition).maybeSingle(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null),
+    supabase.rpc("is_admin"),
   ]);
   if (!profile) return null;
   const team = member?.teams as unknown as { captain_id: string | null } | null;
+  const adminRole = profile.role !== "player" && profile.is_active;
   return {
     userId,
     profile,
-    isAdmin: profile.role === "admin" && profile.is_active,
+    isAdmin: admin === true,
+    isSuperadmin: admin === true && profile.role === "superadmin",
+    adminExpired: adminRole && admin !== true,
     teamId: member?.team_id ?? null,
     isCaptain: team?.captain_id === userId,
     unread: count ?? 0,
@@ -43,20 +50,31 @@ export async function requireViewer(next = "/espace") {
 
 export async function requireAdmin() {
   const v = await requireViewer("/admin");
-  if (!v.isAdmin) redirect("/espace");
+  if (!v.isAdmin) redirect(v.adminExpired ? "/espace?admin=expire" : "/espace");
   return v;
 }
 
-/** Tournoi courant : le plus récent non terminé, sinon le dernier (même règle que la base). */
-export const getTournament = cache(async (): Promise<{ tournament: Tournament; settings: Settings } | null> => {
+/** Paramètre « ?edition=identifiant » des pages publiques (consultation des anciennes éditions). */
+export async function editionOf(searchParams: Promise<Record<string, string | string[] | undefined>>) {
+  const e = (await searchParams).edition;
+  return typeof e === "string" && /^[a-z0-9-]{1,60}$/.test(e) ? e : undefined;
+}
+
+/**
+ * Édition affichée : celle dont l'identifiant court est donné (consultation des anciennes éditions),
+ * sinon l'édition courante, même règle que la base (private.current_tournament) : non archivée,
+ * non terminée, déjà ouverte plutôt qu'« à venir », la plus récente.
+ */
+export const getTournament = cache(async (slug?: string): Promise<{ tournament: Tournament; settings: Settings } | null> => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("tournaments")
     .select("*, tournament_settings(*)")
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(200);
   if (!data?.length) return null;
-  const pick = data.find((t) => t.status !== "finished") ?? data[0];
+  const rank = (t: Tournament) => (t.archived_at ? 4 : 0) + (t.status === "finished" ? 2 : 0) + (t.status === "upcoming" ? 1 : 0);
+  const pick = (slug && data.find((t) => t.slug === slug)) || [...data].sort((a, b) => rank(a) - rank(b))[0];
   const { tournament_settings, ...tournament } = pick;
   const settings = (Array.isArray(tournament_settings) ? tournament_settings[0] : tournament_settings) as Settings;
   return { tournament: tournament as Tournament, settings };

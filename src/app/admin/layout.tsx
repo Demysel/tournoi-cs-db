@@ -15,7 +15,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <>
       <SubNav label="Administration" items={[
         { href: "/admin", label: "Tableau de bord" },
-        { href: "/admin/tournoi", label: "Tournoi" },
+        { href: "/admin/tournoi", label: "Éditions" },
         { href: "/admin/inscriptions", label: "Inscriptions", badge: regs ?? 0 },
         { href: "/admin/equipes", label: "Équipes" },
         { href: "/admin/joueurs", label: "Joueurs" },
@@ -27,6 +27,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/reglement", label: "Règlement" },
         { href: "/admin/notifications", label: "Notifications" },
         { href: "/admin/journal", label: "Journal" },
+        { href: "/admin/site", label: "Site" },
       ]} />
       {children}
     </>

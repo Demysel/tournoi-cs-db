@@ -111,8 +111,8 @@ export function RpcButton({ fn, args, label, confirm, variant = "glass", success
 }
 
 export type FieldSpec = {
-  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email";
-  options?: { value: string; label: string }[]; defaultValue?: string | number | boolean | null; required?: boolean;
+  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email" | "order";
+  options?: { value: string; label: string }[]; defaultValue?: string | number | boolean | string[] | null; required?: boolean;
   placeholder?: string; hint?: string; min?: number; max?: number; wide?: boolean;
 };
 
@@ -131,6 +131,7 @@ export function RpcForm({ fn, fields, fixed = {}, submit, success, confirm, clas
     for (const f of fields) {
       const raw = fd.get(f.name);
       if (f.type === "checkbox") values[f.name] = raw === "on";
+      else if (f.type === "order") values[f.name] = fd.getAll(f.name).filter(Boolean).map(String); // liste ordonnée
       else if (raw === null || raw === "") values[f.name] = null;
       else if (f.type === "number") values[f.name] = Number(raw);
       else values[f.name] = String(raw);
@@ -167,6 +168,22 @@ export function RpcForm({ fn, fields, fixed = {}, submit, success, confirm, clas
 function FieldInput({ f }: { f: FieldSpec }) {
   const common = { name: f.name, required: f.required, placeholder: f.placeholder };
   const wide = f.wide || f.type === "textarea" ? "sm:col-span-full" : "";
+  if (f.type === "order") {
+    // Une liste déroulante par rang (1er, 2e…) ; « — » termine la liste.
+    const current = (f.defaultValue as string[] | null) ?? [];
+    return (
+      <fieldset className={cx("grid gap-2 sm:col-span-full sm:grid-cols-3", wide)}>
+        <legend className="mb-1.5 text-sm text-dim">{f.label}</legend>
+        {f.options?.map((_, i) => (
+          <Select key={i} name={f.name} defaultValue={current[i] ?? ""} aria-label={`${f.label} : rang ${i + 1}`}>
+            <option value="">{i + 1}. —</option>
+            {f.options?.map((o) => <option key={o.value} value={o.value}>{i + 1}. {o.label}</option>)}
+          </Select>
+        ))}
+        {f.hint && <span className="text-xs text-faint sm:col-span-full">{f.hint}</span>}
+      </fieldset>
+    );
+  }
   if (f.type === "checkbox") {
     return (
       <label className={cx("flex items-center gap-3 text-sm", wide)}>

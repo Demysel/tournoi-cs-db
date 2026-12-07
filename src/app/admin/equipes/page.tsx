@@ -1,17 +1,28 @@
 import { Crown } from "lucide-react";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, PageHeader, TeamMark } from "@/components/ui";
-import { getAgencies, getRosters, getTeams } from "@/lib/data";
+import { getAgencies, getRosters, getTeams, getTournament } from "@/lib/data";
+import { formatDateTime } from "@/lib/format";
+import type { RosterRequest } from "@/lib/types";
+
+const ACTION: Record<RosterRequest["action"], string> = { add: "Ajouter", remove: "Retirer", starter: "Passer titulaire", substitute: "Passer remplaçant" };
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Équipes" };
 
 export default async function AdminEquipesPage() {
   const supabase = await createClient();
-  const [teams, rosters, agencies, { data: profiles }] = await Promise.all([
-    getTeams(), getRosters(), getAgencies(), supabase.from("profiles").select("id, steam_name, is_active").order("steam_name"),
+  const [allTeams, rosters, agencies, { data: profiles }, current] = await Promise.all([
+    getTeams(), getRosters(), getAgencies(), supabase.from("profiles").select("id, steam_name, is_active").order("steam_name"), getTournament(),
   ]);
-  const inTeam = new Set([...rosters.values()].flat().map((r) => r.profile_id));
+  const edition = current?.tournament.id;
+  const teams = new Map([...allTeams].filter(([, x]) => x.tournament_id === edition));
+  const { data: reqData } = edition
+    ? await supabase.from("roster_requests").select("*").eq("tournament_id", edition).order("status").order("created_at", { ascending: false }).limit(100)
+    : { data: [] };
+  const requests = (reqData ?? []) as RosterRequest[];
+  const pseudo = new Map((profiles ?? []).map((p) => [p.id as string, p.steam_name as string]));
+  const inTeam = new Set([...teams.keys()].flatMap((id) => rosters.get(id) ?? []).map((r) => r.profile_id));
   const free = (profiles ?? []).filter((p) => !inTeam.has(p.id) && p.is_active).map((p) => ({ value: p.id as string, label: p.steam_name as string }));
   const agencyOptions = agencies.map((a) => ({ value: a.id, label: a.name }));
   const list = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -19,8 +30,35 @@ export default async function AdminEquipesPage() {
   return (
     <>
       <PageHeader eyebrow="Administration" title="Équipes">
-        L&apos;administration peut modifier une équipe à tout moment, y compris après la clôture des inscriptions (composition, capitaine).
+        Équipes de l&apos;édition {current?.tournament.name}. Après la clôture ou la date limite des effectifs, les capitaines demandent les changements ;
+        l&apos;administration les accepte ou les refuse (motif obligatoire), et peut aussi modifier une équipe directement. Tout est journalisé.
       </PageHeader>
+      {requests.length > 0 && (
+        <Glass className="mb-6 p-6">
+          <h2 className="mb-4 text-lg font-semibold">Demandes de changement d&apos;effectif</h2>
+          <ul className="grid gap-3">
+            {requests.map((r) => (
+              <li key={r.id} className="rounded-xl bg-white/[0.03] p-4">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <strong>{teams.get(r.team_id)?.name}</strong> · {ACTION[r.action]} {pseudo.get(r.profile_id)} · {formatDateTime(r.created_at)}
+                  <Badge tone={r.status === "pending" ? "accent" : r.status === "approved" ? "good" : "muted"}>
+                    {r.status === "pending" ? "En attente" : r.status === "approved" ? "Acceptée" : r.status === "rejected" ? "Refusée" : "Annulée"}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-sm text-dim">Motif : {r.reason}{r.decision ? ` — décision : ${r.decision}` : ""}</p>
+                {r.status === "pending" && (
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    <RpcForm fn="admin_decide_roster_request" fixed={{ p_request: r.id, p_approve: true }} submit="Accepter et appliquer" className="sm:grid-cols-1"
+                      success="Demande acceptée, effectif modifié." fields={[{ name: "p_note", label: "Commentaire (facultatif)" }]} />
+                    <RpcForm fn="admin_decide_roster_request" fixed={{ p_request: r.id, p_approve: false }} submit="Refuser" className="sm:grid-cols-1"
+                      success="Demande refusée." fields={[{ name: "p_note", label: "Motif du refus", required: true }]} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Glass>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="grid content-start gap-3">
           {list.length === 0 && <Glass className="p-6 text-dim">Aucune équipe.</Glass>}
@@ -67,7 +105,7 @@ export default async function AdminEquipesPage() {
                     {free.length > 0 && (
                       <RpcForm fn="admin_add_member" fixed={{ p_team: t.id }} submit="Ajouter le joueur" success="Joueur ajouté." className="sm:grid-cols-2"
                         fields={[
-                          { name: "p_profile", label: "Joueur sans équipe", type: "select", required: true, options: free },
+                          { name: "p_profile", label: "Joueur sans équipe dans cette édition", type: "select", required: true, options: free },
                           { name: "p_role", label: "Rôle", type: "select", options: [{ value: "starter", label: "Titulaire" }, { value: "substitute", label: "Remplaçant" }], hint: "Vide = titulaire s'il en manque." },
                         ]} />
                     )}

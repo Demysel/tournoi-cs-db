@@ -2,57 +2,64 @@
 // Préparation des poules et de l'arbre : propositions calculées dans le navigateur, création validée par la base.
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Shuffle } from "lucide-react";
-import { bracketSize, distributeGroups, seedOrder, suggestGroupCount, type StandingRef, type TeamRef } from "@/lib/engine";
-import { Feedback, useRpc } from "./rpc";
-import { Button, Input, Select, cx } from "./ui";
+import { bracketSize, seedOrder, type StandingRef, type TeamRef } from "@/lib/engine";
+import { Confirm, Feedback, useRpc } from "./rpc";
+import { Button, Select, cx } from "./ui";
 
 type T = TeamRef & { name: string };
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-export function GroupBuilder({ tournamentId, teams, target }: { tournamentId: string; teams: T[]; target: number }) {
-  const [count, setCount] = useState(() => suggestGroupCount(teams.length, target));
-  const [groups, setGroups] = useState(() => distributeGroups(teams, count));
+/**
+ * Brouillon du tirage au sort (fait par la base, journalisé) : l'administration peut déplacer des équipes,
+ * enregistrer, relancer le tirage, puis valider ; la validation crée les poules et les matchs.
+ */
+export function DrawEditor({ tournamentId, teams, initial }: { tournamentId: string; teams: T[]; initial: { name: string; teams: string[] }[] }) {
+  const [groups, setGroups] = useState(() => initial.map((g) => g.teams));
+  const [dirty, setDirty] = useState(false);
   const { run, state, pending } = useRpc();
   const name = new Map(teams.map((t) => [t.id, t.name]));
-  const regroup = (n: number) => { setCount(n); setGroups(distributeGroups(teams, n)); };
-  const move = (id: string, to: number) => setGroups((gs) => gs.map((g, i) => (i === to ? [...g.filter((x) => x !== id), id] : g.filter((x) => x !== id))));
+  const agency = new Map(teams.map((t) => [t.id, t.agencyId]));
+  const move = (id: string, to: number) => {
+    setDirty(true);
+    setGroups((gs) => gs.map((g, i) => (i === to ? [...g.filter((x) => x !== id), id] : g.filter((x) => x !== id))));
+  };
   const tooSmall = groups.some((g) => g.length < 2);
+  const payload = () => groups.map((g, i) => ({ name: initial[i]?.name ?? `Poule ${letter(i)}`, teams: g }));
 
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
-          <span className="mb-1.5 block text-sm text-dim">Nombre de poules</span>
-          <Input type="number" min={1} max={Math.max(1, Math.floor(teams.length / 2))} value={count} onChange={(e) => regroup(Math.max(1, Number(e.target.value) || 1))} className="w-28" />
-        </label>
-        <Button variant="glass" onClick={() => setGroups(distributeGroups(teams, count))}><Shuffle className="size-4" /> Mélanger</Button>
-        <p className="text-sm text-dim">Tailles équilibrées (écart d&apos;une équipe au plus) ; les équipes d&apos;une même agence sont séparées quand c&apos;est possible.</p>
-      </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {groups.map((g, gi) => (
           <div key={gi} className={cx("rounded-2xl bg-white/[0.03] p-4 ring-1", g.length < 2 ? "ring-bad/50" : "ring-white/10")}>
-            <p className="display mb-3 text-2xl">Poule {letter(gi)} <span className="text-base text-dim">({g.length})</span></p>
+            <p className="display mb-3 text-2xl">{initial[gi]?.name ?? `Poule ${letter(gi)}`} <span className="text-base text-dim">({g.length})</span></p>
             <ul className="grid gap-1.5">
-              {g.map((id) => (
-                <li key={id} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="truncate">{name.get(id)}</span>
-                  <Select aria-label={`Déplacer ${name.get(id)}`} value={gi} onChange={(e) => move(id, Number(e.target.value))} className="h-8 w-24 text-xs">
-                    {groups.map((_, i) => <option key={i} value={i}>Poule {letter(i)}</option>)}
-                  </Select>
-                </li>
-              ))}
+              {g.map((id) => {
+                const twin = g.some((x) => x !== id && agency.get(x) && agency.get(x) === agency.get(id));
+                return (
+                  <li key={id} className="flex items-center justify-between gap-2 text-sm">
+                    <span className={cx("truncate", twin && "text-charge")} title={twin ? "Même agence qu'une autre équipe de la poule" : undefined}>{name.get(id)}</span>
+                    <Select aria-label={`Déplacer ${name.get(id)}`} value={gi} onChange={(e) => move(id, Number(e.target.value))} className="h-8 w-28 text-xs">
+                      {groups.map((_, i) => <option key={i} value={i}>{initial[i]?.name ?? `Poule ${letter(i)}`}</option>)}
+                    </Select>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
       </div>
       <Feedback state={state} />
-      <div>
-        <Button disabled={pending || tooSmall || teams.length < 2}
-          onClick={() => run("admin_create_groups", { p_tournament: tournamentId, p_groups: groups.map((g, i) => ({ name: `Poule ${letter(i)}`, teams: g })) },
-            "Poules créées : les matchs sont générés et le tournoi est lancé.")}>
-          Lancer la phase de poules
+      {tooSmall && <p className="text-sm text-bad">Chaque poule doit contenir au moins 2 équipes.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="glass" disabled={pending || !dirty || tooSmall}
+          onClick={async () => { if (await run("admin_edit_draw", { p_tournament: tournamentId, p_groups: payload() }, "Modifications du tirage enregistrées.")) setDirty(false); }}>
+          Enregistrer les modifications
         </Button>
-        {tooSmall && <p className="mt-2 text-sm text-bad">Chaque poule doit contenir au moins 2 équipes.</p>}
+        <Confirm text="Valider ce tirage ? Les poules et les matchs seront créés et les équipes notifiées. La compétition commencera quand vous la lancerez."
+          onConfirm={() => run("admin_validate_draw", { p_tournament: tournamentId }, "Tirage validé : poules et matchs créés.")}>
+          {(open) => <Button disabled={pending || dirty || tooSmall} onClick={open}><Shuffle className="size-4" /> Valider le tirage</Button>}
+        </Confirm>
+        {dirty && <p className="self-center text-xs text-faint">Enregistrez vos modifications avant de valider.</p>}
       </div>
     </div>
   );
@@ -103,7 +110,7 @@ export function BracketBuilder({ tournamentId, seeds, names, groupNames, incompl
           <Feedback state={state} />
           <div>
             <Button disabled={pending || order.length < 2 || (incomplete && !force)}
-              onClick={() => run("admin_create_bracket", { p_tournament: tournamentId, p_seeds: order.map((s) => s.teamId), p_force: force }, "Arbre créé : les playoffs commencent.")}>
+              onClick={() => run("admin_create_bracket", { p_tournament: tournamentId, p_seeds: order.map((s) => s.teamId), p_force: force }, "Arbre créé.")}>
               Générer l&apos;arbre
             </Button>
           </div>

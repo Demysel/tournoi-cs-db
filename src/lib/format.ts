@@ -43,6 +43,27 @@ export const MATCH_STATUS: Record<MatchStatus, string> = {
   disputed: "Litige",
   postponed: "Reporté",
   forfeit: "Forfait",
+  replay_needed: "Match nul — départage nécessaire",
+};
+
+export const RANK_CRITERIA: Record<string, string> = {
+  wins: "Victoires",
+  points: "Points (victoires × points, moins les pénalités)",
+  h2h: "Confrontation directe",
+  round_diff: "Différence de manches",
+  rounds_for: "Manches gagnées",
+  tiebreak: "Départage manuel de l'administration",
+};
+
+/** Motifs de surveillance d'un match (private.match_alerts). */
+export const ALERT: Record<string, string> = {
+  late: "Date limite dépassée",
+  deadline_soon: "Date limite dans moins de 48 h, sans date fixée",
+  proposal_unanswered: "Créneau proposé sans réponse",
+  result_unconfirmed: "Résultat non confirmé",
+  replay_needed: "Départage à planifier",
+  no_activity: "Aucune activité",
+  disputed: "Litige ou signalement bloquant",
 };
 
 export const FORMAT: Record<MatchFormat, string> = { bo1: "BO1", bo3: "BO3", bo5: "BO5" };
@@ -60,7 +81,7 @@ export function statusTone(status: MatchStatus): Tone {
   if (status === "completed" || status === "forfeit") return "good";
   if (status === "disputed") return "bad";
   if (status === "scheduled" || status === "in_progress") return "steel";
-  if (status === "proposal_pending" || status === "result_pending") return "accent";
+  if (status === "proposal_pending" || status === "result_pending" || status === "replay_needed") return "accent";
   return "muted";
 }
 
