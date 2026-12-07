@@ -174,6 +174,34 @@ d'un dépôt public sans commit pendant 60 jours (il prévient par e-mail ; les 
 4. Non sauvegardé, à refaire à la main : la clé API Brevo (*Administration → Site*), les réglages
    de Supabase (*Authentication*) et les variables de Render.
 
+### 6. Serveurs de jeu CS2 (facultatif)
+
+Le site sait piloter des serveurs CS2 équipés du plugin [MatchZy](https://shobhit-pathak.github.io/MatchZy/) : le serveur
+lit le match sur le site (joueurs inscrits par SteamID, cartes et côtés du veto, prolongations jusqu'au vainqueur, mot de
+passe), puis renvoie le score de chaque carte, les statistiques des joueurs et le résultat. Sans serveur, rien ne change
+(parties privées Valve, résultats déclarés par les capitaines).
+
+1. **Le serveur** (n'importe quel hébergeur, une machine par match ou une machine à plusieurs ports) : serveur dédié CS2
+   (SteamCMD, application 730) avec Metamod:Source, CounterStrikeSharp et MatchZy (voir leur documentation).
+   Chaque serveur a besoin d'un **jeton GSLT** gratuit (<https://steamcommunity.com/dev/managegameservers>, App ID 730)
+   et d'un mot de passe RCON. Dans sa configuration permanente (`cfg/server.cfg`) : `tv_enable 1` et `tv_delay 90`
+   pour la CSTV (retransmission) ; `matchzy_kick_when_no_match_loaded true` conseillé.
+   Le serveur doit pouvoir joindre le site en HTTPS (sortie seulement ; le site n'appelle jamais le serveur).
+2. **Le site** : *Administration → Site* : l'adresse du site doit être renseignée (le serveur l'utilise).
+   *Administration → Phase de jeu → Serveurs* : ajouter le serveur (adresse, port du jeu, port CSTV). Vérifier le nom des
+   cartes sur le serveur (proposé : `de_` + nom ; à corriger pour une carte qui ne suit pas cette règle).
+3. **Pour chaque match** (veto terminé) : *Matchs → Gérer → Serveur de jeu → Attribuer le serveur*, puis copier la
+   commande `matchzy_loadmatch_url …` affichée et la coller dans la console du serveur (RCON). Les deux équipes voient
+   alors « Rejoindre la partie » sur la page du match ; les administrateurs ayant un SteamID entrent en spectateurs et
+   voient l'adresse CSTV. Les joueurs tapent `.ready` ; pauses `.pause` / `.tech` (réglages MatchZy).
+4. **À la fin**, le résultat est enregistré comme une décision confirmée (corrigeable dans *Matchs*), les statistiques
+   s'affichent sur la page du match. Rien n'est appliqué si le match est en litige ou déjà terminé : l'administration est
+   prévenue et garde les scores reçus. MatchZy n'envoie chaque événement qu'une fois : si le site était injoignable, saisir
+   le résultat à la main. Une nouvelle attribution change le mot de passe et la commande ; « Libérer » rend le serveur.
+
+Chaque appel du serveur porte un jeton propre au match (64 caractères), vérifié par la base ; il ne donne accès qu'à ce
+match. Rien d'autre n'est à configurer côté Render ou Supabase.
+
 ### Bon à savoir (offres gratuites)
 
 - Render gratuit s'endort après environ 15 minutes sans visite (réveil en 30 à 60 s).

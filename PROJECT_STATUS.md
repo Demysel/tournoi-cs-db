@@ -102,10 +102,19 @@ _Mis à jour à chaque étape importante._
     choix d'un autre modèle, e-mail d'essai. Tous les e-mails utilisent le modèle ; mise en page intégrée en secours.
   - Icône du tournoi dans l'onglet, en favori et sur l'écran d'accueil.
   - Tests : 18 unitaires, 65 d'intégration de la base, 15 parcours Playwright.
+- **Serveurs de jeu CS2 (MatchZy) : intégration prête, aucun serveur branché.**
+  - Administration → Phase de jeu → Serveurs : déclaration (adresse, port, CSTV), nom des cartes sur le serveur.
+  - Matchs → Gérer : attribution d'un serveur (veto terminé), commande de chargement à coller dans la console, état,
+    scores reçus, erreurs, libération.
+  - Page du match : « Rejoindre la partie » (`steam://`) et commande de console pour les deux équipes ; CSTV pour
+    l'administration ; statistiques des joueurs par carte, publiques une fois le match terminé.
+  - API pour le serveur : `GET /api/cs2/matchs/<n>` (configuration) et `POST /api/cs2/evenements` (événements),
+    jeton par match vérifié par la base. Format vérifié sur la documentation officielle de MatchZy, pas encore sur un
+    vrai serveur.
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 20 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 21 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
@@ -122,6 +131,9 @@ _Mis à jour à chaque étape importante._
 
 - Sauvegardes : créer les 3 secrets GitHub (`BACKUP_PASSPHRASE`, `SUPABASE_DB_URL`, `SUPABASE_SECRET_KEY`) puis lancer
   *Actions → Sauvegarde → Run workflow* (README, étape 5).
+
+- Serveurs de jeu (quand vous le souhaitez) : un serveur CS2 avec MatchZy et un jeton GSLT, puis README, étape 6 ;
+  premier essai réel conseillé sur un match amical d'une édition de test.
 
 - Régler *Authentication* dans Supabase (README, étapes 3 à 6).
 - Activer la protection contre les mots de passe divulgués (Supabase → *Authentication* →

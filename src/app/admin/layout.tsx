@@ -25,6 +25,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/playoffs", label: "Playoffs", group: "Phase de jeu" },
         { href: "/admin/matchs", label: "Matchs", group: "Phase de jeu" },
         { href: "/admin/cartes", label: "Cartes et veto", group: "Phase de jeu" },
+        { href: "/admin/serveurs", label: "Serveurs", group: "Phase de jeu" },
         { href: "/admin/litiges", label: "Litiges", group: "Arbitrage", badge: disputes ?? 0 },
         { href: "/admin/discipline", label: "Discipline", group: "Arbitrage", badge: appeals ?? 0 },
         { href: "/admin/reglement", label: "Règlement", group: "Arbitrage" },

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeclareResult, EvidenceUpload } from "@/components/match-actions";
 import { RpcButton, RpcForm } from "@/components/rpc";
+import { JoinServer, PlayerStats, type MatchServer } from "@/components/serveur";
 import { VetoPanel } from "@/components/veto";
 import { Badge, Glass, Notice, TeamMark, cx } from "@/components/ui";
 import { getBoard, getTeams, getViewer, matchLabel } from "@/lib/data";
@@ -84,6 +85,8 @@ export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
         </section>
       )}
 
+      {done && a && b && <PlayerStats matchId={m.id} maps={m.maps ?? []} teams={new Map([[a.id, a.name], [b.id, b.name]])} />}
+
       {viewer && a && b && (viewer.isAdmin || viewer.teamId === a.id || viewer.teamId === b.id) && (
         <Backstage m={m} a={a} b={b} myTeam={viewer.teamId === a.id || viewer.teamId === b.id ? viewer.teamId : null} captain={viewer.isCaptain} admin={viewer.isAdmin}
           deadline={board.rounds.find((r) => r.id === m.round_id)?.deadline ?? null} />
@@ -115,6 +118,8 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
     supabase.from("tournaments").select("status, suspended_phases").eq("id", m.tournament_id).maybeSingle<{ status: string; suspended_phases: string[] }>(),
     supabase.from("vetoes").select("*, veto_actions(*)").eq("match_id", m.id).order("created_at"),
   ]);
+  const { data: srv } = await supabase.rpc("match_server", { p_match: m.id });
+  const server = srv as MatchServer | null;
   const messages = (msgs ?? []) as MatchMessage[];
   const code = [...messages].reverse().find((x) => x.is_code);
   const games = ((results ?? []) as Result[]).filter((r) => r.status !== "superseded").sort((x, y) => x.game_no - y.game_no || x.created_at.localeCompare(y.created_at));
@@ -153,11 +158,12 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
         </div>
       )}
 
+      {server && <JoinServer s={server} admin={admin} />}
       <Glass className="p-6 md:p-8 lg:col-span-2">
         <h2 className="display mb-1 text-3xl">Salon du match</h2>
         <p className="mb-5 text-sm text-dim">
-          Les parties se jouent en <strong>match privé Valve</strong> dans CS2 : un capitaine crée la partie dans le jeu et partage ici son code.
-          Le site ne crée ni ne contrôle aucune partie. Visible seulement par les deux équipes et l&apos;organisation.
+          {server ? "La partie se joue sur le serveur de jeu ci-dessus. " : <>Les parties se jouent en <strong>match privé Valve</strong> dans CS2 : un capitaine crée la partie dans le jeu et partage ici son code.
+          Le site ne crée ni ne contrôle aucune partie. </>}Visible seulement par les deux équipes et l&apos;organisation.
         </p>
         {code && (
           <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-charge/8 px-4 py-3 ring-1 ring-inset ring-charge/30">
@@ -251,7 +257,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
           <ol className="mb-6 grid gap-2" aria-label="Parties jouées">
             {games.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-4 py-2 text-sm">
-                <span>Partie n° {g.game_no} · {g.maps.map((x) => `${x.map ?? "?"} ${x.a}-${x.b}${x.side_a ? ` (${a.name} ${x.side_a})` : ""}`).join(", ")}{g.team_id === null ? " · décision de l'organisation" : ""}</span>
+                <span>Partie n° {g.game_no} · {g.maps.map((x) => `${x.map ?? "?"} ${x.a}-${x.b}${x.side_a ? ` (${a.name} ${x.side_a})` : ""}`).join(", ")}{g.team_id === null ? (g.declared_by ? " · décision de l'organisation" : " · transmis par le serveur de jeu") : ""}</span>
                 <Badge tone={g.status === "confirmed" ? (g.winner_id ? "good" : "accent") : g.status === "contested" ? "bad" : "muted"}>
                   {g.status === "pending" ? "En attente de confirmation" : g.status === "contested" ? "Contestée" : g.winner_id ? `Gagnée par ${name(g.winner_id)}` : "Match nul"}
                 </Badge>

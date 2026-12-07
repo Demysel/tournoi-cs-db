@@ -23,6 +23,9 @@ export type BtnVariant = keyof typeof BTN;
 const btnBase =
   "inline-flex items-center justify-center gap-2 rounded-full px-5 h-11 text-sm transition-all duration-200 ease-out-soft active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap";
 
+/** Classes d'un bouton, pour un lien qui ne passe pas par next/link (steam://…). */
+export const buttonClass = (variant: BtnVariant = "primary") => cx(btnBase, BTN[variant]);
+
 export function Button({ variant = "primary", className, ...rest }: ComponentProps<"button"> & { variant?: BtnVariant }) {
   return <button className={cx(btnBase, BTN[variant], className)} {...rest} />;
 }

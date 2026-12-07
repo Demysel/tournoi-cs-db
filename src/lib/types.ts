@@ -58,7 +58,7 @@ export type Proposal = {
   response: string | null; status: "pending" | "accepted" | "rejected" | "withdrawn" | "superseded"; created_at: string;
 };
 export type Result = {
-  id: string; match_id: string; team_id: string | null; maps: MapScore[]; score_a: number; score_b: number; winner_id: string | null; game_no: number;
+  id: string; match_id: string; team_id: string | null; declared_by: string | null; maps: MapScore[]; score_a: number; score_b: number; winner_id: string | null; game_no: number;
   status: "pending" | "confirmed" | "contested" | "superseded"; comment: string | null; response_comment: string | null; created_at: string;
 };
 export type Dispute = {
