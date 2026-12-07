@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 async function getMatch(id: string) {
   if (!UUID.test(id)) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("matches").select("*").eq("id", id).maybeSingle<Match>();
+  const { data } = await supabase.rpc("public_matches").eq("id", id).maybeSingle<Match>();
   return data;
 }
 

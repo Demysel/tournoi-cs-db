@@ -115,7 +115,7 @@ export const getStats = cache(async () => {
 
 export async function getMatches(tournamentId: string): Promise<Match[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("matches").select("*").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false });
+  const { data } = await supabase.rpc("public_matches").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false });
   return data ?? [];
 }
 
@@ -151,8 +151,8 @@ export const getBoard = cache(async (tournamentId: string): Promise<Board> => {
     supabase.from("standings").select("*").eq("tournament_id", tournamentId).order("rank"),
     supabase.from("tournament_rounds").select("*").eq("tournament_id", tournamentId).order("phase").order("number"),
     supabase.from("bracket_slots").select("*").eq("tournament_id", tournamentId).order("position"),
-    supabase.from("matches").select("*").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false }),
-    supabase.from("tournament_registrations").select("*").eq("tournament_id", tournamentId).order("created_at"),
+    supabase.rpc("public_matches").eq("tournament_id", tournamentId).order("scheduled_at", { ascending: true, nullsFirst: false }),
+    supabase.rpc("public_registrations").eq("tournament_id", tournamentId).order("created_at"),
   ]);
   return {
     groups: g.data ?? [], standings: s.data ?? [], rounds: r.data ?? [], slots: b.data ?? [],

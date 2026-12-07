@@ -84,10 +84,16 @@ _Mis à jour à chaque étape importante._
   - Administration → Notifications : catégories d'e-mails coupées pour tout le site, délai du rappel avant une rencontre.
   - Rappel automatique avant chaque rencontre programmée ; annonce de la publication du tirage au sort.
   - Tests : 18 unitaires, 60 d'intégration de la base, 11 parcours Playwright.
+- **Addendum 2 — espace public (en production depuis le 7 décembre 2026).**
+  - Pages consultables sans compte : accueil, tournoi et édition, règlement, équipes et effectifs (pseudonymes Steam),
+    agences, poules et classements, calendrier, résultats validés, arbre, palmarès, statistiques, annonces, fiches de match.
+  - Ni litige, ni résultat non confirmé, ni motif ou refus d'inscription, ni nom réel, ni coordonnée : vérifié en base
+    et par un parcours sans connexion sur toutes ces pages.
+  - Tests : 18 unitaires, 61 d'intégration de la base, 12 parcours Playwright.
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 17 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 18 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
