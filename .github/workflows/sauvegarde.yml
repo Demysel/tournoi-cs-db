@@ -1,0 +1,39 @@
+# Sauvegarde chiffrée de la base et des fichiers, chaque nuit, puis essai de restauration dans une pile Supabase
+# jetable (même procédure que README → Sauvegardes) : une sauvegarde qui ne se restaure pas fait échouer le travail.
+# Secrets du dépôt (Settings → Secrets and variables → Actions) : SUPABASE_DB_URL, SUPABASE_SECRET_KEY, BACKUP_PASSPHRASE.
+name: Sauvegarde
+on:
+  schedule:
+    - cron: "17 1 * * *" # chaque nuit, vers 2 h 17 (heure de Paris en hiver)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: sauvegarde
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://nahkrupncmhgjuecykxq.supabase.co # adresse publique du projet (déjà visible dans le navigateur)
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sauvegarde chiffrée
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: mkdir -p out && scripts/sauvegarde.sh out
+      - name: Conservation 30 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-${{ github.run_number }}
+          path: out/*.gpg
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - name: Essai de restauration (pile locale jetable)
+        run: |
+          scripts/local-stack.sh up
+          set -a; . supabase/local/.env; set +a
+          DB_URL="postgres://postgres:$POSTGRES_PASSWORD@localhost:54322/postgres" SUPABASE_URL=http://localhost:54321 \
+            SUPABASE_SECRET_KEY="$SERVICE_ROLE_KEY" CONFIRMER=RESTAURER scripts/restauration.sh out/*.gpg

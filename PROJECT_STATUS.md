@@ -113,8 +113,15 @@ _Mis à jour à chaque étape importante._
   et `is_admin()` par les visiteurs (utilisée par les règles de lecture).
 - **Render** : service gratuit `tournoi-cs2` (Francfort), branche `main`, redéployé à
   chaque commit : <https://tournoi-cs2.onrender.com>.
+- **Sauvegardes** : chaque nuit par GitHub Actions, archive chiffrée gardée 30 jours, restauration essayée à chaque fois
+  dans une pile jetable (`scripts/sauvegarde.sh`, `scripts/restauration.sh`). Essai local : base vidée puis restaurée,
+  toutes les tables et les fichiers identiques, comptes reconnectés avec leur mot de passe ; mauvaise phrase et refus
+  de confirmation arrêtent sans rien toucher.
 
 ## Reste à faire (de votre côté)
+
+- Sauvegardes : créer les 3 secrets GitHub (`BACKUP_PASSPHRASE`, `SUPABASE_DB_URL`, `SUPABASE_SECRET_KEY`) puis lancer
+  *Actions → Sauvegarde → Run workflow* (README, étape 5).
 
 - Régler *Authentication* dans Supabase (README, étapes 3 à 6).
 - Activer la protection contre les mots de passe divulgués (Supabase → *Authentication* →

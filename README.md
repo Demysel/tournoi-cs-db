@@ -131,6 +131,49 @@ Cette requête n'est jamais enregistrée dans le dépôt.
 - Mot de passe oublié : le lien ouvre la page de nouveau mot de passe.
 - Administration : créer le tournoi, ajouter les agences, publier le règlement.
 
+### 5. Sauvegardes
+
+Chaque nuit, GitHub Actions ([sauvegarde.yml](.github/workflows/sauvegarde.yml)) copie la base
+(comptes, éditions, équipes, matchs, journal… : une table = un fichier) et les fichiers du stockage
+(captures, logos) dans une archive **chiffrée** (AES-256), gardée 30 jours dans l'onglet *Actions*.
+Puis il **restaure cette archive** dans une pile Supabase jetable et recompte chaque table :
+une sauvegarde qui ne se restaure pas fait échouer le travail (e-mail de GitHub).
+
+**Mise en place (une fois)** — dans GitHub, *Settings → Secrets and variables → Actions →
+New repository secret*, créer :
+
+| Secret | Où le trouver |
+|---|---|
+| `BACKUP_PASSPHRASE` | Une longue phrase inventée (par exemple `openssl rand -base64 32`). **À garder dans un gestionnaire de mots de passe : sans elle, aucune sauvegarde ne peut être relue.** |
+| `SUPABASE_DB_URL` | Supabase, bouton *Connect* en haut → *Session pooler* → *URI* ; remplacer `[YOUR-PASSWORD]` par le mot de passe de la base (oublié : *Project Settings → Database → Reset database password*, le site ne s'en sert pas). |
+| `SUPABASE_SECRET_KEY` | *Project Settings → API Keys* → clé secrète (`sb_secret_…`) ou ancienne clé `service_role`. |
+
+Puis *Actions → Sauvegarde → Run workflow* : le travail doit finir en vert.
+
+À savoir : le dépôt étant public, les archives (chiffrées) et les journaux du travail (noms de
+tables et nombres de lignes seulement) sont visibles de tous. GitHub suspend les tâches planifiées
+d'un dépôt public sans commit pendant 60 jours (il prévient par e-mail ; les réactiver dans *Actions*).
+
+**Restaurer** (base abîmée, données effacées par erreur, changement de projet) :
+
+1. *Actions → Sauvegarde* → choisir la nuit voulue → *Artifacts* → télécharger et dézipper :
+   on obtient `sauvegarde-AAAA-MM-JJ-HHMM.tar.gz.gpg`.
+2. Sur un ordinateur avec `bash`, `psql` (16 ou plus), `gpg` et `curl` (Linux, macOS, ou WSL sous
+   Windows), dans le dossier du dépôt :
+   ```bash
+   export DB_URL='<chaîne Session pooler>' SUPABASE_URL='https://<projet>.supabase.co'
+   export SUPABASE_SECRET_KEY='<clé secrète>' BACKUP_PASSPHRASE='<phrase>'
+   scripts/restauration.sh sauvegarde-AAAA-MM-JJ-HHMM.tar.gz.gpg
+   ```
+   Le script demande de taper `RESTAURER`, **remplace toutes les données** de la base visée,
+   redépose les fichiers, puis recompte chaque table (« ok » partout = restauration complète).
+   Les comptes gardent leur mot de passe ; tout le monde doit se reconnecter.
+3. Dans un **nouveau** projet Supabase : faire d'abord l'étape 1 ci-dessus (migrations, adresses,
+   crochet e-mail…), puis la restauration, puis changer l'adresse et la clé dans Render et dans
+   [sauvegarde.yml](.github/workflows/sauvegarde.yml) et les secrets GitHub.
+4. Non sauvegardé, à refaire à la main : la clé API Brevo (*Administration → Site*), les réglages
+   de Supabase (*Authentication*) et les variables de Render.
+
 ### Bon à savoir (offres gratuites)
 
 - Render gratuit s'endort après environ 15 minutes sans visite (réveil en 30 à 60 s).
