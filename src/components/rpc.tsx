@@ -111,7 +111,7 @@ export function RpcButton({ fn, args, label, confirm, variant = "glass", success
 }
 
 export type FieldSpec = {
-  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email" | "order";
+  name: string; label: string; type?: "text" | "textarea" | "number" | "select" | "checkbox" | "datetime-local" | "email" | "order" | "multi";
   options?: { value: string; label: string }[]; defaultValue?: string | number | boolean | string[] | null; required?: boolean;
   placeholder?: string; hint?: string; min?: number; max?: number; wide?: boolean;
 };
@@ -131,7 +131,7 @@ export function RpcForm({ fn, fields, fixed = {}, submit, success, confirm, clas
     for (const f of fields) {
       const raw = fd.get(f.name);
       if (f.type === "checkbox") values[f.name] = raw === "on";
-      else if (f.type === "order") values[f.name] = fd.getAll(f.name).filter(Boolean).map(String); // liste ordonnée
+      else if (f.type === "order" || f.type === "multi") values[f.name] = fd.getAll(f.name).filter(Boolean).map(String); // liste (ordonnée ou cochée)
       else if (raw === null || raw === "") values[f.name] = null;
       else if (f.type === "number") values[f.name] = Number(raw);
       else values[f.name] = String(raw);
@@ -181,6 +181,23 @@ function FieldInput({ f }: { f: FieldSpec }) {
           </Select>
         ))}
         {f.hint && <span className="text-xs text-faint sm:col-span-full">{f.hint}</span>}
+      </fieldset>
+    );
+  }
+  if (f.type === "multi") {
+    const current = (f.defaultValue as string[] | null) ?? [];
+    return (
+      <fieldset className="sm:col-span-full">
+        <legend className="mb-1.5 text-sm text-dim">{f.label}</legend>
+        <div className="flex flex-wrap gap-2">
+          {f.options?.map((o) => (
+            <label key={o.value} className="glass flex cursor-pointer items-center gap-2 !rounded-full px-3 py-1.5 text-sm has-[:checked]:ring-1 has-[:checked]:ring-charge/60">
+              <input type="checkbox" name={f.name} value={o.value} defaultChecked={current.includes(o.value)} className="size-4 accent-[var(--color-charge)]" />
+              {o.label}
+            </label>
+          ))}
+        </div>
+        {f.hint && <span className="mt-1.5 block text-xs text-faint">{f.hint}</span>}
       </fieldset>
     );
   }

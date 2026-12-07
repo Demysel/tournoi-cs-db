@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/poules", label: "Poules" },
         { href: "/admin/playoffs", label: "Playoffs" },
         { href: "/admin/matchs", label: "Matchs" },
+        { href: "/admin/cartes", label: "Cartes et veto" },
         { href: "/admin/litiges", label: "Litiges", badge: disputes ?? 0 },
         { href: "/admin/reglement", label: "Règlement" },
         { href: "/admin/notifications", label: "Notifications" },

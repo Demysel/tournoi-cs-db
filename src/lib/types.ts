@@ -27,6 +27,8 @@ export type Settings = {
   forfeit_score: number; group_deadline: string | null; playoff_deadline: string | null;
   group_count: number | null; starters: number; min_players: number; substitution_rules: string; roster_deadline: string | null;
   response_hours: number; ranking_criteria: RankCriterion[]; map_pool: string[]; match_rules: string;
+  playoff_map_pool: string[]; veto_enabled: boolean; veto_sequences: Record<MatchFormat, string>;
+  veto_starter: "seed" | "other"; veto_side_rule: "choice" | "knife"; veto_replay_starter: "swap" | "same";
 };
 export type RankCriterion = "points" | "wins" | "h2h" | "round_diff" | "rounds_for" | "tiebreak";
 export type Registration = {
@@ -35,7 +37,7 @@ export type Registration = {
 };
 export type Group = { id: string; tournament_id: string; name: string; position: number };
 export type Round = { id: string; tournament_id: string; phase: Phase; number: number; name: string; format: MatchFormat; deadline: string | null };
-export type MapScore = { map: string | null; a: number; b: number };
+export type MapScore = { map: string | null; a: number; b: number; side_a?: "CT" | "T" }; // side_a : côté de départ de l'équipe A
 export type Match = {
   id: string; tournament_id: string; phase: Phase; round_id: string; group_id: string | null;
   team_a_id: string | null; team_b_id: string | null; status: MatchStatus; format: MatchFormat;

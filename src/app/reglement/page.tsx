@@ -21,7 +21,11 @@ export default async function ReglementPage({ searchParams }: PageProps<"/reglem
     ["Formats", `Poules en ${FORMAT[s.group_format]}, phase finale en ${FORMAT[s.playoff_format]}, finale en ${FORMAT[s.final_format]}${s.third_place_match ? ", match pour la 3e place" : ""}`],
     ["Classement des poules", s.ranking_criteria.map((c, i) => `${i + 1}. ${RANK_CRITERIA[c] ?? c}`).join(" · ")],
     ["Qualification", `${s.qualifiers_per_group} qualifié(s) par poule`],
-    ["Cartes", s.map_pool.length ? s.map_pool.join(", ") : "Pool de cartes non encore défini"],
+    ["Cartes", s.map_pool.length ? `${s.map_pool.join(", ")}${s.playoff_map_pool.length ? ` ; phase finale : ${s.playoff_map_pool.join(", ")}` : ""}` : "Pool de cartes non encore défini"],
+    ...(s.veto_enabled ? [["Veto des cartes", `Bans et choix par les capitaines sur le site, à tour de rôle (BO1 : ${s.veto_sequences.bo1}) ; la dernière carte restante est jouée. ${
+      s.veto_starter === "seed" ? "La meilleure tête de série (phase finale) ou la première équipe du calendrier (poules) commence" : "L'équipe opposée à la tête de série ou à la première équipe du calendrier commence"}. ${
+      s.veto_side_rule === "choice" ? "Côté de départ choisi par l'adversaire de l'équipe qui choisit la carte ; sur la carte restante, par l'équipe qui n'a pas fait le dernier ban" : "Côtés décidés par un round au couteau"}. Après un match nul, nouveau veto complet ${
+      s.veto_replay_starter === "swap" ? "commencé par l'autre équipe" : "commencé par la même équipe"}.`] as [string, string]] : []),
     ["Délai de réponse", `${s.response_hours} h pour répondre à une proposition ou confirmer un résultat`],
   ];
   return (

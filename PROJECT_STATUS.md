@@ -44,7 +44,7 @@ _Mis à jour à chaque étape importante._
   - Journal filtrable (équipe, joueur, match, auteur, action) avec avant / après.
   - Tests : 12 unitaires, 33 d'intégration de la base, 5 parcours Playwright.
 
-- **Addendum 2 — maintenance (testé, local).**
+- **Addendum 2 — maintenance (testé, en production depuis le 7 décembre 2026).**
   - Mode maintenance (Administration → Site) : message, bandeau sur toutes les pages, inscriptions, résultats et création
     de matchs bloqués pour tous, relances arrêtées, journalisé.
   - Suspension / reprise d'une phase (Administration → Éditions) : motif obligatoire, équipes prévenues, journalisée.
@@ -52,9 +52,18 @@ _Mis à jour à chaque étape importante._
   - Correctif : un capitaine ne pouvait pas déposer le logo de son équipe (règle d'accès du stockage).
   - Tests : 12 unitaires, 36 d'intégration de la base, 6 parcours Playwright.
 
+- **Addendum 2 — veto des cartes (pick & ban) (testé).**
+  - Catalogue des cartes (Administration → Cartes et veto) avec disponibilité en partie privée Valve vérifiée à la main, datée et journalisée.
+  - Par édition : pool des poules et de la phase finale, séquences BO1 / BO3 / BO5, équipe qui commence, règle des côtés,
+    règle de la partie de départage ; cohérence vérifiée ; **désactivé par défaut** (test réel à 10 joueurs à faire avant).
+  - Page du match : tuiles stylisées, tour de jeu, bans et choix des capitaines à tour de rôle, carte restante automatique,
+    côtés, validation par les deux capitaines, annulation (deux capitaines ou administration justifiée), historique inaltérable.
+  - Déclaration du résultat : carte du veto proposée, côté de départ obtenu ; écarts signalés sans rien modifier.
+  - Tests : 15 unitaires, 45 d'intégration de la base, 7 parcours Playwright.
+
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 12 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 14 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
@@ -71,6 +80,9 @@ _Mis à jour à chaque étape importante._
 - Brevo : clé API dans le coffre Supabase, adresse d'expédition, crochet « Send Email » (README, étape 4).
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
+
+- Avant d'activer le veto d'une édition : remplir le catalogue des cartes (Administration → Cartes et veto), vérifier
+  chaque carte en partie privée dans CS2, puis faire un test réel à 10 joueurs avec le pool choisi.
 
 ## Décisions métier en attente
 

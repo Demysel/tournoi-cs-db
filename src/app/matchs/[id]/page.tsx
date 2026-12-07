@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeclareResult, EvidenceUpload } from "@/components/match-actions";
 import { RpcButton, RpcForm } from "@/components/rpc";
+import { VetoPanel } from "@/components/veto";
 import { Badge, Glass, Notice, TeamMark, cx } from "@/components/ui";
 import { getBoard, getTeams, getViewer, matchLabel } from "@/lib/data";
 import { FORMAT, displayStatus, formatDateTime, statusTone } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Dispute, Match, MatchMessage, Proposal, Result, Settings, Team } from "@/lib/types";
+import { phasePool, plannedMaps, vetoGaps, type Veto, type VetoAction } from "@/lib/veto";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -99,7 +101,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   m: Match; a: Team; b: Team; myTeam: string | null; captain: boolean; admin: boolean; deadline: string | null;
 }) {
   const supabase = await createClient();
-  const [{ data: props }, { data: results }, { data: disputes }, { data: evidence }, { data: settings }, { data: msgs }, { data: tour }] = await Promise.all([
+  const [{ data: props }, { data: results }, { data: disputes }, { data: evidence }, { data: settings }, { data: msgs }, { data: tour }, { data: vetoRows }] = await Promise.all([
     supabase.from("match_scheduling_proposals").select("*").eq("match_id", m.id).order("created_at", { ascending: false }).limit(30),
     supabase.from("match_results").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
     supabase.from("match_disputes").select("*").eq("match_id", m.id).order("created_at", { ascending: false }),
@@ -107,6 +109,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
     supabase.from("tournament_settings").select("*").eq("tournament_id", m.tournament_id).maybeSingle<Settings>(),
     supabase.from("match_messages").select("*").eq("match_id", m.id).order("created_at").limit(200),
     supabase.from("tournaments").select("status, suspended_phases").eq("id", m.tournament_id).maybeSingle<{ status: string; suspended_phases: string[] }>(),
+    supabase.from("vetoes").select("*, veto_actions(*)").eq("match_id", m.id).order("created_at"),
   ]);
   const messages = (msgs ?? []) as MatchMessage[];
   const code = [...messages].reverse().find((x) => x.is_code);
@@ -119,6 +122,14 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   const name = (id: string | null) => (id === a.id ? a.name : id === b.id ? b.name : "Organisation");
   const iCaptain = captain && !!myTeam;
   const open = !["completed", "forfeit"].includes(m.status);
+  // Veto : partie en cours (après les matchs nuls confirmés), cartes prévues et écarts avec les parties déclarées.
+  const vetoes = (vetoRows ?? []) as Veto[];
+  const vetoActs = (vetoRows ?? []).flatMap((v) => v.veto_actions as VetoAction[]).sort((x, y) => x.id - y.id);
+  const game = ((results ?? []) as Result[]).filter((r) => r.status === "confirmed" && !r.winner_id).length + 1;
+  const gameTaken = ((results ?? []) as Result[]).some((r) => r.game_no === game && ["pending", "confirmed"].includes(r.status));
+  const vetoOf = (n: number) => vetoes.filter((v) => v.game_no === n && (v.status === "done" || v.status === "validated")).at(-1);
+  const planOf = (n: number) => { const v = vetoOf(n); return v ? plannedMaps(vetoActs.filter((x) => x.veto_id === v.id), a.id) : []; };
+  const gapsOf = (g: Result) => (vetoOf(g.game_no) ? vetoGaps(planOf(g.game_no), g.maps, a.name) : settings?.veto_enabled ? ["partie déclarée sans veto terminé"] : []);
   const phaseDeadline = m.deadline ?? deadline ?? (m.phase === "groups" ? settings?.group_deadline : settings?.playoff_deadline) ?? null;
 
   return (
@@ -168,6 +179,17 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
             ]} />
         )}
       </Glass>
+      {(settings?.veto_enabled || vetoes.length > 0) && (
+        <Glass className="p-6 md:p-8 lg:col-span-2">
+          <h2 className="display mb-1 text-3xl">Veto des cartes</h2>
+          <p className="mb-5 text-sm text-dim">
+            Chaque capitaine bannit ou choisit une carte à son tour ; la dernière carte restante est jouée. Le site ne configure pas la partie :
+            le capitaine qui crée la partie privée dans CS2 y sélectionne les cartes du veto.
+          </p>
+          <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game}
+            canStart={!!settings?.veto_enabled && launched && open && m.status !== "disputed" && !gameTaken} locked={gameTaken} />
+        </Glass>
+      )}
       <Glass className="p-6 md:p-8">
         <h2 className="display mb-1 text-3xl">Planification</h2>
         <p className="mb-5 text-sm text-dim">{phaseDeadline ? `À jouer avant le ${formatDateTime(phaseDeadline)} (heure de Paris).` : "Heures de Paris."}</p>
@@ -225,10 +247,11 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
           <ol className="mb-6 grid gap-2" aria-label="Parties jouées">
             {games.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-4 py-2 text-sm">
-                <span>Partie n° {g.game_no} · {g.maps.map((x) => `${x.map ?? "?"} ${x.a}-${x.b}`).join(", ")}{g.team_id === null ? " · décision de l'organisation" : ""}</span>
+                <span>Partie n° {g.game_no} · {g.maps.map((x) => `${x.map ?? "?"} ${x.a}-${x.b}${x.side_a ? ` (${a.name} ${x.side_a})` : ""}`).join(", ")}{g.team_id === null ? " · décision de l'organisation" : ""}</span>
                 <Badge tone={g.status === "confirmed" ? (g.winner_id ? "good" : "accent") : g.status === "contested" ? "bad" : "muted"}>
                   {g.status === "pending" ? "En attente de confirmation" : g.status === "contested" ? "Contestée" : g.winner_id ? `Gagnée par ${name(g.winner_id)}` : "Match nul"}
                 </Badge>
+                {gapsOf(g).length > 0 && <span className="w-full text-xs text-charge">Écart avec le veto : {gapsOf(g).join(" ; ")}. Signalé à l&apos;organisation, rien n&apos;est modifié.</span>}
               </li>
             ))}
           </ol>
@@ -256,7 +279,8 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
         )}
         {m.status === "disputed" && <div className="mb-6"><Notice tone="bad">Match en litige : l&apos;organisation va trancher.</Notice></div>}
         {open && launched && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
-          <DeclareResult matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} pool={settings?.map_pool ?? []} />
+          <DeclareResult key={planOf(game).map((p) => p.map).join("|")} matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} pool={settings ? phasePool(settings, m.phase) : []}
+            sides={!!settings?.veto_enabled && settings.veto_side_rule === "choice"} planned={planOf(game).map((p) => p.map)} />
         )}
         {!open && <p className="text-sm text-dim">Match terminé{m.is_forfeit ? " par forfait" : ""}.</p>}
 

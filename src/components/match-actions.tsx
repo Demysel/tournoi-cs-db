@@ -23,22 +23,25 @@ export function seriesOutcome(format: MatchFormat, maps: MapScore[]): { error?: 
   return { winner: a > b ? "a" : "b", score: format === "bo1" ? [maps[0].a, maps[0].b] : [a, b] };
 }
 
-export function DeclareResult({ matchId, format, teamA, teamB, previous, admin, pool = [] }: {
+export function DeclareResult({ matchId, format, teamA, teamB, previous, admin, pool = [], sides, planned = [] }: {
   matchId: string; format: MatchFormat; teamA: string; teamB: string; previous?: MapScore[];
   admin?: boolean; // décision de l'administration : appliquée directement (admin_set_result), motif obligatoire
-  pool?: string[]; // cartes autorisées de l'édition (vide = saisie libre)
+  pool?: string[]; // cartes autorisées de la phase (vide = saisie libre)
+  sides?: boolean; // saisie du côté de départ obtenu dans CS2 (comparé au veto)
+  planned?: string[]; // cartes prévues par le veto, proposées par défaut
 }) {
   const need = Math.ceil(MAPS[format] / 2);
-  const [maps, setMaps] = useState<{ map: string; a: string; b: string }[]>(
-    previous?.map((m) => ({ map: m.map ?? "", a: String(m.a), b: String(m.b) })) ?? Array.from({ length: need }, () => ({ map: "", a: "", b: "" })),
+  const [maps, setMaps] = useState<{ map: string; a: string; b: string; side: string }[]>(
+    previous?.map((m) => ({ map: m.map ?? "", a: String(m.a), b: String(m.b), side: m.side_a ?? "" }))
+      ?? Array.from({ length: need }, (_, i) => ({ map: planned[i] ?? "", a: "", b: "", side: "" })),
   );
   const [comment, setComment] = useState("");
   const { run, state, pending } = useRpc();
-  const parsed: MapScore[] = maps.map((m) => ({ map: m.map.trim() || null, a: Number(m.a), b: Number(m.b) }));
+  const parsed: MapScore[] = maps.map((m) => ({ map: m.map.trim() || null, a: Number(m.a), b: Number(m.b), ...(m.side ? { side_a: m.side as "CT" | "T" } : {}) }));
   const filled = maps.every((m) => m.a !== "" && m.b !== "");
   const outcome = filled ? seriesOutcome(format, parsed) : null;
   const ready = !!(outcome?.winner || outcome?.draw) && (!admin || comment.trim().length >= 3);
-  const set = (i: number, k: "map" | "a" | "b", val: string) => setMaps((ms) => ms.map((m, j) => (j === i ? { ...m, [k]: val } : m)));
+  const set = (i: number, k: "map" | "a" | "b" | "side", val: string) => setMaps((ms) => ms.map((m, j) => (j === i ? { ...m, [k]: val } : m)));
 
   return (
     <form
@@ -49,8 +52,9 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin, 
         else run("declare_result", { p_match: matchId, p_maps: parsed, p_comment: comment.trim() || null }, "Partie déclarée : l'équipe adverse doit la confirmer.");
       }}
     >
-      <div className="grid grid-cols-[1fr_5.5rem_5.5rem] items-end gap-2 text-sm">
+      <div className={cx("grid items-end gap-2 text-sm", sides ? "grid-cols-[1fr_4.5rem_5.5rem_5.5rem]" : "grid-cols-[1fr_5.5rem_5.5rem]")}>
         <span className="eyebrow">Carte</span>
+        {sides && <span className="eyebrow truncate text-center" title={`Côté de départ de ${teamA}`}>Côté</span>}
         <span className="eyebrow truncate text-center text-charge" title={teamA}>{teamA}</span>
         <span className="eyebrow truncate text-center text-steel" title={teamB}>{teamB}</span>
         {maps.map((m, i) => (
@@ -63,14 +67,20 @@ export function DeclareResult({ matchId, format, teamA, teamB, previous, admin, 
             ) : (
               <Input aria-label={`Carte jouée ${i + 1}`} placeholder={`Carte ${i + 1}`} required value={m.map} maxLength={30} onChange={(e) => set(i, "map", e.target.value)} />
             )}
+            {sides && (
+              <Select aria-label={`Côté de départ de ${teamA}, carte ${i + 1}`} value={m.side} onChange={(e) => set(i, "side", e.target.value)} className="px-2">
+                <option value="">—</option><option value="CT">CT</option><option value="T">T</option>
+              </Select>
+            )}
             <Input aria-label={`Manches de ${teamA}, carte ${i + 1}`} type="number" min={0} max={99} required value={m.a} onChange={(e) => set(i, "a", e.target.value)} className="tabular text-center" />
             <Input aria-label={`Manches de ${teamB}, carte ${i + 1}`} type="number" min={0} max={99} required value={m.b} onChange={(e) => set(i, "b", e.target.value)} className="tabular text-center" />
           </div>
         ))}
       </div>
+      {sides && <p className="-mt-2 text-xs text-faint">Côté : côté de départ de {teamA} dans la partie (facultatif) ; un écart avec le veto est signalé, jamais corrigé.</p>}
       {MAPS[format] > 1 && (
         <div className="flex gap-2">
-          <Button type="button" variant="ghost" disabled={maps.length >= MAPS[format] + 2} onClick={() => setMaps((ms) => [...ms, { map: "", a: "", b: "" }])}><Plus className="size-4" /> Carte</Button>
+          <Button type="button" variant="ghost" disabled={maps.length >= MAPS[format] + 2} onClick={() => setMaps((ms) => [...ms, { map: planned[ms.length] ?? "", a: "", b: "", side: "" }])}><Plus className="size-4" /> Carte</Button>
           <Button type="button" variant="ghost" disabled={maps.length <= need} onClick={() => setMaps((ms) => ms.slice(0, -1))}><Minus className="size-4" /> Carte</Button>
         </div>
       )}

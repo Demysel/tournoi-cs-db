@@ -6,6 +6,7 @@ import { getBoard, getTeams, getTournament, matchLabel } from "@/lib/data";
 import { ALERT, MATCH_STATUS, displayStatus, formatDateTime, statusTone, toParisInput } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { MatchStatus } from "@/lib/types";
+import { phasePool } from "@/lib/veto";
 
 
 export const metadata = { title: "Matchs" };
@@ -78,7 +79,8 @@ export default async function AdminMatchsPage({ searchParams }: PageProps<"/admi
               </div>
               <div>
                 <h3 className="mb-3 font-semibold">{done ? "Corriger le résultat" : "Décision : saisir une partie (gagnée ou nulle)"}</h3>
-                <DeclareResult admin matchId={sel.id} format={sel.format} teamA={a.name} teamB={b.name} previous={sel.maps ?? undefined} pool={current.settings.map_pool} />
+                <DeclareResult admin matchId={sel.id} format={sel.format} teamA={a.name} teamB={b.name} previous={sel.maps ?? undefined} pool={phasePool(current.settings, sel.phase)}
+                  sides={current.settings.veto_enabled && current.settings.veto_side_rule === "choice"} />
               </div>
             </div>
           </Glass>
