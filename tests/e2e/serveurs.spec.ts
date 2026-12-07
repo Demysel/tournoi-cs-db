@@ -1,12 +1,33 @@
 // Serveurs de jeu CS2 par l'interface et l'API, comme le ferait MatchZy : déclaration du serveur, attribution,
 // commande de chargement, bouton « Rejoindre », configuration lue avec le jeton, événements, résultat et statistiques.
+import { createServer } from "node:http";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeSql, drawAndLaunch, makeAgency, makeOpenTournament, makeUser, matchesOf, ok, registerTeams, sql, uid, type User } from "../db/helpers";
 import { login } from "./utils";
 
 let siteBefore: string | null = null;
-test.beforeAll(async () => { siteBefore = (await sql<{ s: string | null }>("select site_url s from private.app_config"))[0]?.s ?? null; });
-test.afterAll(async () => { await sql("update private.app_config set site_url = $1", [siteBefore]); await closeSql(); });
+// Faux DatHost (port 4010, voir playwright.config.ts) : un serveur allumé, la console accepte tout.
+const datHost: { path: string; body: string; auth: string }[] = [];
+let datHostPort = 0;
+const fake = createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    datHost.push({ path: req.url ?? "", body, auth: req.headers.authorization ?? "" });
+    res.setHeader("Content-Type", "application/json");
+    res.end(req.method === "GET" ? JSON.stringify([{ id: "0123456789abcdef01234567", ip: "203.0.113.10", raw_ip: "203.0.113.10",
+      on: true, booting: false, ports: { game: datHostPort } }]) : "{}");
+  });
+});
+test.beforeAll(async () => {
+  siteBefore = (await sql<{ s: string | null }>("select site_url s from private.app_config"))[0]?.s ?? null;
+  await new Promise<void>((ok) => fake.listen(4010, ok));
+});
+test.afterAll(async () => {
+  await sql("update private.app_config set site_url = $1", [siteBefore]);
+  fake.close();
+  await closeSql();
+});
 
 async function as(browser: Browser, email: string): Promise<Page> {
   const page = await (await browser.newContext({ locale: "fr-FR", timezoneId: "Europe/Paris" })).newPage();
@@ -48,6 +69,7 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await adm.getByLabel("Nom", { exact: true }).fill(`Serveur ${tag}`);
   await adm.getByLabel("Adresse (IP ou nom d'hôte)").fill("203.0.113.10");
   const port = 27000 + Math.floor(Math.random() * 1000);
+  datHostPort = port;
   await adm.getByLabel("Port du jeu").fill(String(port));
   await adm.getByLabel("Port CSTV (facultatif)").fill("27020");
   await adm.getByRole("button", { name: "Ajouter le serveur" }).click();
@@ -57,17 +79,24 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await adm.goto(`/admin/matchs?match=${m.id}`);
   await adm.getByRole("combobox", { name: /^Serveur Le veto/ }).selectOption({ label: `Serveur ${tag} (203.0.113.10:${port})` });
   await adm.getByRole("button", { name: "Attribuer le serveur" }).click();
-  await expect(adm.getByText("Serveur attribué : collez la commande dans sa console.")).toBeVisible();
-  const load = await adm.locator("code", { hasText: "matchzy_loadmatch_url" }).innerText();
+  await expect(adm.getByText("Serveur attribué.")).toBeVisible();
+  const load = (await adm.locator("code", { hasText: "matchzy_loadmatch_url" }).textContent())!;
   const [, url, token] = /^matchzy_loadmatch_url "([^"]+)" "Authorization" "Bearer ([0-9a-f]{64})"$/.exec(load)!;
   expect(url).toMatch(new RegExp(`^${baseURL}/api/cs2/matchs/\\d+$`));
 
-  // 2. Capitaine : commande de console à copier (pas de lien steam:// : il ne rejoint pas le serveur sous CS2).
+  // 1 bis. Chargement par le site : le faux DatHost (playwright.config.ts) reçoit la commande dans la console du serveur.
+  const no = Number(url.split("/").pop());
+  expect((await request.post("/api/cs2/charger", { headers: { Authorization: `Bearer ${"0".repeat(64)}` }, data: { matchid: no } })).status()).toBe(401);
+  const charge = await request.post("/api/cs2/charger", { headers: { Authorization: `Bearer ${token}` }, data: { matchid: no } });
+  expect(await charge.json()).toEqual({ ok: true, error: null });
+  expect(datHost.some((c) => c.path === "/api/0.1/game-servers/0123456789abcdef01234567/console" && c.body.includes(load)
+    && c.auth === `Basic ${Buffer.from("organisation@example.test:essai-local").toString("base64")}`)).toBe(true);
+
+  // 2. Capitaine : serveur réservé, puis (match lu par le serveur) bouton « Rejoindre la partie » sans mot de passe.
   const capA = caps.get(m.team_a_id)!;
   const pa = await as(browser, capA.email);
   await pa.goto(`/matchs/${m.id}`);
-  await expect(pa.locator("code", { hasText: new RegExp(`^connect 203\\.0\\.113\\.10:${port}; password [0-9a-f]{10}$`) })).toBeVisible();
-  await expect(pa.getByRole("button", { name: "Copier la commande" })).toBeVisible();
+  await expect(pa.getByText("Serveur réservé : le match s'y charge")).toBeVisible();
   await expect(pa.getByText("CSTV")).toHaveCount(0); // réservé à l'administration
   await expect(pa.getByText("matchzy_loadmatch_url")).toHaveCount(0);
 
@@ -78,6 +107,9 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   const cfg = await cfgRes.json();
   expect(cfg).toMatchObject({ num_maps: 1, maplist: [`de_${map.toLowerCase().replace(/[^a-z0-9]/g, "")}`] });
   expect(cfg.cvars.matchzy_remote_log_url).toBe(`${baseURL}/api/cs2/evenements`);
+  await pa.reload();
+  await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveAttribute("href", `steam://connect/203.0.113.10:${port}`);
+  await expect(pa.getByText(`connect 203.0.113.10:${port}`, { exact: true })).toBeVisible();
 
   const sid = async (team: string) => (await sql<{ s: string }>("select pp.steam_id64 s from public.team_members tm join public.profile_private pp on pp.id = tm.profile_id where tm.team_id = $1", [team])).map((x) => x.s);
   const pl = (ids: string[], kills: number) => ids.map((steamid) => ({ steamid, name: "x", stats: { kills, deaths: 9, assists: 2, damage: 1900, headshot_kills: 6, rounds_played: 19, mvp: 1 } }));
@@ -96,5 +128,5 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(visitor.getByRole("table").getByRole("row")).toHaveCount(1 + 10);
   await pa.reload();
   await expect(pa.getByText("transmis par le serveur de jeu")).toBeVisible();
-  await expect(pa.getByRole("button", { name: "Copier la commande" })).toHaveCount(0);
+  await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveCount(0);
 });

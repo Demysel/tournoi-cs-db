@@ -102,20 +102,23 @@ _Mis à jour à chaque étape importante._
     choix d'un autre modèle, e-mail d'essai. Tous les e-mails utilisent le modèle ; mise en page intégrée en secours.
   - Icône du tournoi dans l'onglet, en favori et sur l'écran d'accueil.
   - Tests : 18 unitaires, 65 d'intégration de la base, 15 parcours Playwright.
-- **Serveurs de jeu CS2 (MatchZy) : intégration prête, aucun serveur branché.**
-  - Administration → Phase de jeu → Serveurs : déclaration (adresse, port, CSTV), nom des cartes sur le serveur.
-  - Matchs → Gérer : attribution d'un serveur (veto terminé), commande de chargement à coller dans la console, état,
-    scores reçus, erreurs, libération.
-  - Page du match : commande de console à copier (`connect …; password …`) pour les deux équipes (lien `steam://`
-    essayé sur le vrai serveur : CS2 s'ouvre sans rejoindre, retiré) ; CSTV pour
-    l'administration ; statistiques des joueurs par carte, publiques une fois le match terminé.
+- **Serveurs de jeu CS2 (MatchZy) : un serveur DatHost branché (connexion vérifiée), aucun match réel joué.**
+  - Administration → Phase de jeu → Serveurs : déclaration (adresse, port, CSTV, « piloté par DatHost »), file des matchs
+    en attente d'un serveur, nom des cartes sur le serveur.
+  - Attribution automatique 15 min avant l'heure du match (veto terminé) aux serveurs pilotés par DatHost, file d'attente,
+    chargement par l'API DatHost (route `/api/cs2/charger`, identifiants `DATHOST_EMAIL` / `DATHOST_PASSWORD` dans
+    Render), joueurs prévenus quand MatchZy a lu le match. Testé contre un faux DatHost local, pas encore contre DatHost.
+  - Matchs → Gérer : attribution à la main, état du chargement, commande de chargement (secours), scores reçus, erreurs,
+    libération.
+  - Page du match : « Rejoindre la partie » (`steam://connect/adresse:port`, sans mot de passe) et `connect …` en
+    secours ; CSTV pour l'administration ; statistiques des joueurs par carte, publiques une fois le match terminé.
+    Le lien sans mot de passe reste à essayer sur le vrai serveur (avec mot de passe, CS2 s'ouvrait sans rejoindre).
   - API pour le serveur : `GET /api/cs2/matchs/<n>` (configuration) et `POST /api/cs2/evenements` (événements),
-    jeton par match vérifié par la base. Format vérifié sur la documentation officielle de MatchZy, pas encore sur un
-    vrai serveur.
+    jeton par match vérifié par la base. Chargement réel vérifié sur DatHost (refus attendu d'un faux jeton).
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 22 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 23 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,

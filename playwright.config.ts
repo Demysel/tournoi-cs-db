@@ -19,5 +19,7 @@ export default defineConfig({
     { name: "bureau", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, testIgnore: /mobile/ },
     { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: /mobile/ },
   ],
-  webServer: { command: "npm run start", url: "http://localhost:3000", reuseExistingServer: true, timeout: 60_000 },
+  // DatHost : faux service local (tests/e2e/serveurs.spec.ts), identifiants fictifs.
+  webServer: { command: "npm run start", url: "http://localhost:3000", reuseExistingServer: true, timeout: 60_000,
+    env: { DATHOST_API_URL: "http://localhost:4010", DATHOST_EMAIL: "organisation@example.test", DATHOST_PASSWORD: "essai-local" } },
 });

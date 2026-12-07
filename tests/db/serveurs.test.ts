@@ -43,7 +43,8 @@ async function runVeto(match: string, caps: Map<string, User>) {
   }
 }
 const serverRow = async (match: string) =>
-  (await sql<{ no: number; token: string; status: string; last_error: string | null }>("select * from private.match_servers where match_id = $1", [match]))[0];
+  (await sql<{ no: number; token: string; status: string; last_error: string | null; server_id: string; load_tries: number; loaded_at: Date | null }>(
+    "select * from private.match_servers where match_id = $1", [match]))[0];
 const steamIds = async (team: string) =>
   (await sql<{ s: string }>("select pp.steam_id64 s from public.team_members tm join public.profile_private pp on pp.id = tm.profile_id where tm.team_id = $1", [team])).map((x) => x.s);
 const players = (ids: string[], kills: number) => ids.map((steamid) => ({ steamid, name: "Pseudo en jeu", stats: { kills, deaths: 10, assists: 3, damage: 2000, headshot_kills: 5, rounds_played: 20, mvp: 2 } }));
@@ -77,11 +78,11 @@ describe("serveurs de jeu", () => {
     await runVeto(m2.id, caps);
     expect(await ko(admin.db, "admin_assign_server", { p_match: m2.id, p_server: srv })).toMatch(/déjà attribué/);
 
-    // Équipes : adresse et mot de passe ; jamais la commande avec le jeton. Les autres : rien.
+    // Équipes : adresse (sans mot de passe) ; jamais la commande avec le jeton. Les autres : rien.
     const { no, token } = await serverRow(m.id);
     const seen = await ok<Record<string, unknown>>(capA.db, "match_server", { p_match: m.id });
     expect(seen).toMatchObject({ port: 27015, status: "assigned" });
-    expect(seen.password).toMatch(/^[0-9a-f]{10}$/);
+    expect(seen).not.toHaveProperty("password");
     expect(JSON.stringify(seen)).not.toContain(token);
     expect(await ok(caps.get(m2.team_a_id === m.team_a_id || m2.team_a_id === m.team_b_id ? m2.team_b_id : m2.team_a_id)!.db, "match_server", { p_match: m.id })).toBeNull();
     expect(await ok(anon(), "match_server", { p_match: m.id }).catch((e) => String(e))).toMatch(/permission|denied|refus/i);
@@ -103,7 +104,7 @@ describe("serveurs de jeu", () => {
     expect(Object.keys(cfg.team2.players).sort()).toEqual([...idsB].sort());
     expect(cfg.maplist).toEqual(plan.map((p) => `de_${p.map.toLowerCase().replace(/[^a-z0-9]/g, "")}`));
     expect(cfg.map_sides).toEqual(plan.map((p) => (p.side ? `${p.team_id === m.team_a_id ? "team1" : "team2"}_${p.side.toLowerCase()}` : "knife")));
-    expect(cfg.cvars).toMatchObject({ sv_password: seen.password, mp_overtime_enable: "1", matchzy_remote_log_url: "https://tournoi.example.test/api/cs2/evenements",
+    expect(cfg.cvars).toMatchObject({ sv_password: "", mp_overtime_enable: "1", matchzy_remote_log_url: "https://tournoi.example.test/api/cs2/evenements",
       matchzy_remote_log_header_key: "Authorization", matchzy_remote_log_header_value: `Bearer ${token}` });
     expect(pool).toContain(plan[0].map);
 
@@ -143,6 +144,66 @@ describe("serveurs de jeu", () => {
     expect(await ok(pub, "server_match_config", { p_no: no, p_token: token })).toBeNull();
     await ok(admin.db, "admin_assign_server", { p_match: m2.id, p_server: srv });
     expect(await ko(admin.db, "admin_release_server", { p_match: m.id })).toMatch(/Aucun serveur/);
+  });
+
+  it("attribution automatique à l'heure du match, file d'attente, chargement par le site, joueurs prévenus", async () => {
+    const { caps, matches } = await edition();
+    const [m1, m2] = matches;
+    const capA = caps.get(m1.team_a_id)!;
+    await sql("update private.app_config set site_url = 'https://tournoi.example.test'");
+    await runVeto(m1.id, caps);
+    await runVeto(m2.id, caps);
+    // Seuls le serveur et les matchs de ce test comptent (la tâche planifiée tourne aussi en local, sans gêner).
+    await sql("update public.game_servers set dathost = false where dathost");
+    await sql("update public.matches set scheduled_at = null where scheduled_at < now() + interval '1 day' and id <> all($1::uuid[])", [[m1.id, m2.id]]);
+    await sql("update public.matches set status = 'scheduled', scheduled_at = now() + interval '1 hour' where id = any($1::uuid[])", [[m1.id, m2.id]]);
+    const host = `srv-${uid()}.example.test`;
+    const srv = await ok<string>(admin.db, "admin_save_game_server", { p_id: null, p_label: "Auto", p_host: host, p_port: 27015, p_dathost: true });
+    const auto = () => sql("select private.auto_servers()");
+
+    await auto();
+    expect(await serverRow(m1.id)).toBeUndefined(); // plus d'un quart d'heure avant le match
+    await sql("update public.matches set scheduled_at = now() + interval '10 minutes' where id = $1", [m1.id]);
+    await sql("update public.matches set scheduled_at = now() + interval '12 minutes' where id = $1", [m2.id]);
+    await auto();
+    const r1 = await serverRow(m1.id);
+    expect(r1).toMatchObject({ server_id: srv, status: "assigned", load_tries: 1, loaded_at: null }); // le plus tôt d'abord
+    expect(await serverRow(m2.id)).toBeUndefined(); // file d'attente
+    expect((await ok<{ match_id: string }[]>(admin.db, "admin_server_queue")).map((q) => q.match_id)).toEqual([m2.id]);
+    expect(await sql("select 1 from public.audit_logs where action = 'server.auto_assign' and entity_id = $1", [m1.id])).toHaveLength(1);
+
+    // Le site reçoit la commande à envoyer à DatHost (jeton du match exigé) et rend compte.
+    const pub = anon();
+    expect(await ok(pub, "server_load", { p_no: r1.no, p_token: "faux" })).toBeNull();
+    expect(await ok(pub, "server_load", { p_no: r1.no, p_token: r1.token })).toEqual({ host, port: 27015,
+      line: `matchzy_loadmatch_url "https://tournoi.example.test/api/cs2/matchs/${r1.no}" "Authorization" "Bearer ${r1.token}"` });
+    await ok(pub, "server_load_result", { p_no: r1.no, p_token: r1.token, p_error: "DatHost refuse l'accès (HTTP 401)." });
+    expect(await ok(admin.db, "match_server", { p_match: m1.id })).toMatchObject({ dathost: true, load_tries: 1, load_error: "DatHost refuse l'accès (HTTP 401)." });
+    await auto();
+    expect((await serverRow(m1.id)).load_tries).toBe(1); // pas de nouvel essai avant 2 minutes
+
+    // Tant que MatchZy n'a pas lu le match, les joueurs n'ont pas le lien ; à la première lecture, ils sont prévenus.
+    expect(await ok(capA.db, "match_server", { p_match: m1.id })).toMatchObject({ loaded: false });
+    expect((await ok<{ cvars: { sv_password: string } }>(pub, "server_match_config", { p_no: r1.no, p_token: r1.token })).cvars.sv_password).toBe("");
+    await ok(pub, "server_match_config", { p_no: r1.no, p_token: r1.token }); // relecture : pas de seconde notification
+    expect(await ok(capA.db, "match_server", { p_match: m1.id })).toMatchObject({ loaded: true });
+    const [{ n }] = await sql<{ n: number }>(
+      "select count(*)::int n from public.team_members where team_id = any($1::uuid[])", [[m1.team_a_id, m1.team_b_id]]);
+    expect(await sql("select 1 from public.notifications where kind = 'match_ready' and match_id = $1", [m1.id])).toHaveLength(n);
+    expect((await serverRow(m1.id)).loaded_at).not.toBeNull();
+
+    // Fin du match : le serveur se libère et le match en attente le prend.
+    await sql("update private.match_servers set status = 'finished' where match_id = $1", [m1.id]);
+    await auto();
+    expect((await serverRow(m2.id)).server_id).toBe(srv);
+
+    // Cinq essais sans succès : l'administration est prévenue, une fois.
+    await sql("update private.match_servers set load_tries = 5, load_sent_at = now() - interval '3 minutes' where match_id = $1", [m2.id]);
+    await auto();
+    await auto();
+    expect((await serverRow(m2.id)).last_error).toMatch(/Chargement automatique impossible/);
+    expect(await sql("select 1 from public.notifications where user_id = $1 and kind = 'server' and match_id = $2", [admin.id, m2.id])).toHaveLength(1);
+    await sql("update public.game_servers set dathost = false where id = $1", [srv]);
   });
 
   it("litige : le résultat du serveur n'est pas appliqué, l'administration est prévenue", async () => {

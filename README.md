@@ -177,8 +177,7 @@ d'un dépôt public sans commit pendant 60 jours (il prévient par e-mail ; les 
 ### 6. Serveurs de jeu CS2 (facultatif)
 
 Le site sait piloter des serveurs CS2 équipés du plugin [MatchZy](https://shobhit-pathak.github.io/MatchZy/) : le serveur
-lit le match sur le site (joueurs inscrits par SteamID, cartes et côtés du veto, prolongations jusqu'au vainqueur, mot de
-passe), puis renvoie le score de chaque carte, les statistiques des joueurs et le résultat. Sans serveur, rien ne change
+lit le match sur le site (joueurs inscrits par SteamID, cartes et côtés du veto, prolongations jusqu'au vainqueur), puis renvoie le score de chaque carte, les statistiques des joueurs et le résultat. Sans serveur, rien ne change
 (parties privées Valve, résultats déclarés par les capitaines).
 
 1. **Le serveur** (n'importe quel hébergeur, une machine par match ou une machine à plusieurs ports) : serveur dédié CS2
@@ -190,12 +189,22 @@ passe), puis renvoie le score de chaque carte, les statistiques des joueurs et l
 2. **Le site** : *Administration → Site* : l'adresse du site doit être renseignée (le serveur l'utilise).
    *Administration → Phase de jeu → Serveurs* : ajouter le serveur (adresse, port du jeu, port CSTV). Vérifier le nom des
    cartes sur le serveur (proposé : `de_` + nom ; à corriger pour une carte qui ne suit pas cette règle).
-3. **Pour chaque match** (veto terminé) : *Matchs → Gérer → Serveur de jeu → Attribuer le serveur*, puis copier la
-   commande `matchzy_loadmatch_url …` affichée et la coller dans la console du serveur (RCON). Les deux équipes voient
-   alors sur la page du match la commande `connect …; password …` à copier dans la console de CS2 (le lien `steam://`
-   lance CS2 sans rejoindre le serveur : retiré) ; les administrateurs ayant un SteamID entrent en spectateurs et
-   voient l'adresse CSTV. Les joueurs tapent `.ready` ; pauses `.pause` / `.tech` (réglages MatchZy).
-4. **À la fin**, le résultat est enregistré comme une décision confirmée (corrigeable dans *Matchs*), les statistiques
+3. **Serveur DatHost (automatique)** : dans Render → service → *Environment*, ajouter `DATHOST_EMAIL` et
+   `DATHOST_PASSWORD` (identifiants du compte DatHost : leur API s'authentifie ainsi), puis cocher « Piloter par
+   DatHost » sur le serveur. Le site lui attribue alors seul le prochain match **15 minutes avant son heure** (veto
+   terminé, heure fixée), y charge le match par l'API DatHost (l'allume s'il est éteint) et prévient les joueurs dès que
+   MatchZy a lu le match. Sans serveur libre, le match attend le premier qui se libère (*Serveurs* → « En attente »).
+   Cinq essais de chargement ratés : l'administration est prévenue et colle la commande à la main.
+4. **Serveur manuel, ou match sans heure** : *Matchs → Gérer → Serveur de jeu → Attribuer le serveur*, puis coller la
+   commande `matchzy_loadmatch_url …` affichée dans la console du serveur (RCON).
+   Dans les deux cas, les équipes voient sur la page du match « Rejoindre la partie » (`steam://connect/adresse:port`,
+   sans mot de passe : MatchZy expulse quiconque n'est pas inscrit) et, en secours, `connect adresse:port` pour la
+   console de CS2 ; les administrateurs ayant un SteamID entrent en spectateurs et voient l'adresse CSTV. Les joueurs
+   tapent `.ready` ; pauses `.pause` / `.tech` (réglages MatchZy).
+   **Essai seul** : depuis la console DatHost, `css_start` lance le match sans attendre les `.ready`, et
+   `css_endmatch team1` (ou `team2`) le termine avec ce vainqueur : le score de la carte en cours est envoyé puis la fin
+   de série. Il faut un score non nul à la fin (au moins une manche d'écart), sinon le site refuse un match nul.
+5. **À la fin**, le résultat est enregistré comme une décision confirmée (corrigeable dans *Matchs*), les statistiques
    s'affichent sur la page du match. Rien n'est appliqué si le match est en litige ou déjà terminé : l'administration est
    prévenue et garde les scores reçus. MatchZy n'envoie chaque événement qu'une fois : si le site était injoignable, saisir
    le résultat à la main. Une nouvelle attribution change le mot de passe et la commande ; « Libérer » rend le serveur.

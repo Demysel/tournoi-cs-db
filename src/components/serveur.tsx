@@ -1,14 +1,22 @@
 // Serveur de jeu CS2 (MatchZy) d'un match : gestion (administration), accès (équipes), statistiques des joueurs.
 import { RpcButton, RpcForm } from "@/components/rpc";
-import { CopyCode } from "@/components/espace";
-import { Badge, Glass, Notice } from "@/components/ui";
+import { Badge, Glass, Notice, buttonClass } from "@/components/ui";
+import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export type MatchServer = {
-  status: "assigned" | "live" | "finished"; label: string; host: string; port: number; password: string;
+  status: "assigned" | "live" | "finished"; label: string; host: string; port: number; loaded: boolean;
   server_id?: string; tv_port?: number | null; last_error?: string | null; live_maps?: Record<string, { map: string; a: number; b: number }>; load?: string;
+  dathost?: boolean; loaded_at?: string | null; load_tries?: number; load_error?: string | null;
 };
 const STATUS = { assigned: "En attente des joueurs", live: "Partie en cours", finished: "Résultat transmis" } as const;
+
+const loadBox = (load: string) => (
+  <div>
+    <p className="mb-1 text-dim">À coller dans la console du serveur (RCON) pour charger le match :</p>
+    <code className="block select-all break-all rounded-xl bg-black/30 px-4 py-3 text-xs ring-1 ring-white/10">{load}</code>
+  </div>
+);
 
 /** Bloc de la fiche admin d'un match : attribuer un serveur, commande de chargement, état, libérer. */
 export async function AdminServerPanel({ matchId }: { matchId: string }) {
@@ -28,29 +36,31 @@ export async function AdminServerPanel({ matchId }: { matchId: string }) {
         <div className="mb-4 grid gap-3 text-sm">
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={s.status === "live" ? "accent" : s.status === "finished" ? "good" : "muted"}>{STATUS[s.status]}</Badge>
-            <span>{s.label} · <code className="select-all">{s.host}:{s.port}</code> · mot de passe <code className="select-all">{s.password}</code></span>
+            <span>{s.label} · <code className="select-all">{s.host}:{s.port}</code></span>
           </p>
-          {s.status !== "finished" && s.load && (
-            <div>
-              <p className="mb-1 text-dim">À coller dans la console du serveur (RCON) pour charger le match :</p>
-              <code className="block select-all break-all rounded-xl bg-black/30 px-4 py-3 text-xs ring-1 ring-white/10">{s.load}</code>
-            </div>
+          {s.status === "assigned" && (
+            <p className="text-dim">
+              {s.loaded_at ? `Match chargé sur le serveur le ${formatDateTime(s.loaded_at)}.`
+                : s.dathost ? `Chargement automatique par DatHost : ${s.load_tries ? `essai ${s.load_tries} sur 5` : "au prochain passage (chaque minute)"}${s.load_error ? ` · ${s.load_error}` : ""}.`
+                : "Match pas encore chargé : collez la commande ci-dessous dans la console du serveur."}
+            </p>
           )}
+          {s.status !== "finished" && s.load && (s.dathost ? <details><summary className="cursor-pointer text-dim">Commande de chargement (secours)</summary>{loadBox(s.load)}</details> : loadBox(s.load))}
           {maps.length > 0 && <p className="text-dim">Scores reçus : {maps.map(([, m]) => `${m.map} ${m.a}-${m.b}`).join(", ")}</p>}
           {s.last_error && <Notice tone="bad">{s.last_error}</Notice>}
           {s.status !== "finished" && (
             <RpcButton fn="admin_release_server" args={{ p_match: matchId }} label="Libérer le serveur" variant="danger" className="h-9 justify-self-start px-3"
-              success="Serveur libéré." confirm="Libérer ce serveur ? La commande actuelle ne marchera plus ; une nouvelle attribution donne un nouveau mot de passe." />
+              success="Serveur libéré." confirm="Libérer ce serveur ? La commande actuelle ne marchera plus ; une nouvelle attribution en donne une nouvelle." />
           )}
         </div>
       )}
       {(!s || s.status === "finished") && (
         (servers ?? []).length === 0 ? <p className="text-sm text-dim">Aucun serveur déclaré (Phase de jeu → Serveurs).</p> : (
-          <RpcForm fn="admin_assign_server" fixed={{ p_match: matchId }} submit="Attribuer le serveur" success="Serveur attribué : collez la commande dans sa console."
+          <RpcForm fn="admin_assign_server" fixed={{ p_match: matchId }} submit="Attribuer le serveur" success="Serveur attribué."
             className="sm:grid-cols-1"
             fields={[{ name: "p_server", label: "Serveur", type: "select", required: true,
               options: (servers ?? []).map((g) => ({ value: g.id, label: `${g.label} (${g.host}:${g.port})${taken.has(g.id) ? " — occupé" : ""}` })),
-              hint: "Le veto des cartes doit être terminé : le serveur joue ses cartes et ses côtés, avec prolongations." }]} />
+              hint: "Le veto des cartes doit être terminé : le serveur joue ses cartes et ses côtés, avec prolongations. Un serveur piloté par DatHost est attribué seul 15 min avant l'heure du match." }]} />
         )
       )}
     </div>
@@ -69,13 +79,21 @@ export function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
         Le score et les statistiques remontent seuls à la fin. Tapez <code>.ready</code> dans le chat une fois toute l&apos;équipe connectée.
         {admin && " Les administrateurs ayant un SteamID entrent en spectateurs."}
       </p>
-      {/* Pas de lien steam:// : essayé sur CS2, il lance le jeu sans rejoindre le serveur. */}
-      <p className="mb-3 text-sm text-dim">Pour rejoindre : dans CS2, ouvrez la console (touche ²) et collez cette commande.</p>
-      <div className="flex flex-wrap items-center gap-4">
-        <code className="select-all break-all text-ink">connect {addr}; password {s.password}</code>
-        <CopyCode code={`connect ${addr}; password ${s.password}`} label="Copier la commande" />
-        <Badge tone={s.status === "live" ? "accent" : "muted"}>{STATUS[s.status]}</Badge>
-      </div>
+      {s.loaded ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Pas de mot de passe dans le lien : CS2 ne rejoignait pas avec (essai réel) ; MatchZy expulse qui n'est pas inscrit. */}
+            <a href={`steam://connect/${addr}`} className={buttonClass()}>Rejoindre la partie</a>
+            <Badge tone={s.status === "live" ? "accent" : "muted"}>{STATUS[s.status]}</Badge>
+          </div>
+          <p className="mt-4 text-sm text-dim">
+            Le bouton ouvre Steam puis CS2 sur le serveur. Si le jeu ne rejoint pas : console de CS2,{" "}
+            <code className="select-all text-ink">connect {addr}</code>
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-dim">Serveur réservé : le match s&apos;y charge, le bouton pour rejoindre apparaît dans un instant (rechargez la page).</p>
+      )}
       {admin && s.tv_port && (
         <p className="mt-2 text-sm text-dim">CSTV (retransmission, avec délai) : <code className="select-all text-ink">connect {s.host}:{s.tv_port}</code></p>
       )}
