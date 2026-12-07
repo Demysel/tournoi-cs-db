@@ -46,7 +46,7 @@ export function Nav({ me }: { me: Me }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 px-3 pt-3 print:hidden md:px-6 md:pt-4">
+      <header className="sticky top-0 z-40 bg-[linear-gradient(var(--color-night)_78%,transparent)] px-3 pb-4 pt-3 print:hidden md:px-6 md:pt-4">
         <nav aria-label="Navigation principale" className="glass mx-auto flex h-14 max-w-6xl items-center gap-2 !rounded-full px-3 md:px-4">
           <Link href="/" className="flex items-center gap-2.5 rounded-full pr-2 text-ink">
             <Logo className="size-7" />

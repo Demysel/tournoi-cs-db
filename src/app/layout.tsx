@@ -50,7 +50,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         )}
         <Suspense><EditionNote /></Suspense>
-        <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-10 md:px-6 md:pt-16">{children}</main>
+        <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-6 md:pt-12">{children}</main>
         <Toaster />
         <footer className="border-t border-line print:hidden">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between md:px-6">
