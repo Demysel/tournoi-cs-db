@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeclareResult, EvidenceUpload } from "@/components/match-actions";
@@ -30,13 +31,16 @@ export async function generateMetadata({ params }: PageProps<"/matchs/[id]">): P
 export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
   const m = await getMatch((await params).id);
   if (!m) notFound();
-  const [teams, board, viewer] = await Promise.all([getTeams(), getBoard(m.tournament_id), getViewer()]);
+  const supabase = await createClient();
+  const [teams, board, viewer, { data: tour }] = await Promise.all([getTeams(), getBoard(m.tournament_id), getViewer(),
+    supabase.from("tournaments").select("name").eq("id", m.tournament_id).single<{ name: string }>()]);
   const a = m.team_a_id ? teams.get(m.team_a_id) : null;
   const b = m.team_b_id ? teams.get(m.team_b_id) : null;
   const done = m.status === "completed" || m.status === "forfeit";
 
   return (
     <>
+      <PrintBar edition={tour?.name ?? ""} document={`Feuille de match — ${a?.name ?? "?"} contre ${b?.name ?? "?"}`} />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <p className="eyebrow">{matchLabel(m, board)}</p>
         <Badge tone={statusTone(m.status)}>{displayStatus(m)}</Badge>

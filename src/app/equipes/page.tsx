@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { Badge, Empty, LinkButton, PageHeader, TeamMark } from "@/components/ui";
@@ -43,6 +44,7 @@ export default async function EquipesPage({ searchParams }: PageProps<"/equipes"
 
   return (
     <>
+      <PrintBar edition={current?.tournament.name ?? "Toutes les éditions"} document="Équipes inscrites et effectifs" />
       <PageHeader eyebrow={current?.tournament.name ?? "Équipes"} title="Équipes">
         Les équipes s&apos;affichent avec le pseudonyme Steam de leurs joueurs ; les noms réels ne sont jamais publiés.
       </PageHeader>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import Markdown from "react-markdown";
 import { NoTournament } from "@/components/none";
 import { Badge, Glass, LinkButton, PageHeader } from "@/components/ui";
@@ -23,6 +24,7 @@ export default async function TournoiPage({ searchParams }: PageProps<"/tournoi"
 
   return (
     <>
+      <PrintBar edition={t.name} document="Présentation de l'édition" />
       <PageHeader eyebrow="Le tournoi" title={t.name}>
         <div className="flex flex-wrap items-center gap-2"><Badge tone="accent">{TOURNAMENT_STATUS[t.status]}</Badge>{t.tagline && <span>{t.tagline}</span>}</div>
       </PageHeader>

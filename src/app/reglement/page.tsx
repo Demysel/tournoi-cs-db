@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import Markdown from "react-markdown";
 import { ScrollText } from "lucide-react";
 import { NoTournament } from "@/components/none";
 import { Empty, Glass, Notice, PageHeader } from "@/components/ui";
-import { getPublishedRules, getTournament, editionOf } from "@/lib/data";
+import Link from "next/link";
+import { getPublishedRules, getRulesVersions, getTournament, editionOf } from "@/lib/data";
 import { FORMAT, RANK_CRITERIA, formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Règlement" };
@@ -12,7 +14,11 @@ export default async function ReglementPage({ searchParams }: PageProps<"/reglem
   const edition = await editionOf(searchParams);
   const current = await getTournament(edition);
   if (!current) return <><PageHeader eyebrow="Règlement" title="Règlement" /><NoTournament /></>;
-  const rules = await getPublishedRules(current.tournament.id);
+  const v = Number((await searchParams).version);
+  const [rules, versions] = await Promise.all([
+    getPublishedRules(current.tournament.id, Number.isInteger(v) && v > 0 ? v : undefined), getRulesVersions(current.tournament.id)]);
+  const archived = !!rules && rules.version !== versions[0]?.version;
+  const href = (n: number) => `/reglement?${new URLSearchParams({ ...(edition ? { edition } : {}), version: String(n) })}`;
   const s = current.settings;
   const params: [string, string][] = [
     ["Composition", `${s.starters} titulaires, ${s.max_substitutes} remplaçant(s) au maximum ; ${s.min_players} joueurs minimum pour disputer un match`],
@@ -30,9 +36,11 @@ export default async function ReglementPage({ searchParams }: PageProps<"/reglem
   ];
   return (
     <>
+      <PrintBar edition={current.tournament.name} document={rules ? `Règlement — version ${rules.version}${archived ? " (archivée)" : ""}` : "Règlement"} />
       <PageHeader eyebrow={current.tournament.name} title="Règlement">
         {rules ? <>Version {rules.version}, publiée le {formatDateTime(rules.published_at)}. Le capitaine l&apos;accepte au nom de son équipe lors de l&apos;inscription.</> : null}
       </PageHeader>
+      {archived && <div className="mb-6"><Notice tone="accent">Version archivée, remplacée par la version {versions[0].version}. <Link href={href(versions[0].version)} className="underline">Lire la version en vigueur</Link></Notice></div>}
       {!rules ? (
         <Empty icon={<ScrollText className="size-8" />} title="Le règlement n'est pas encore publié">Il sera disponible avant l&apos;ouverture des inscriptions.</Empty>
       ) : (
@@ -60,6 +68,21 @@ export default async function ReglementPage({ searchParams }: PageProps<"/reglem
                 <div className="prose-rules"><Markdown>{s.body}</Markdown></div>
               </Glass>
             ))}
+            {versions.length > 1 && (
+              <Glass className="p-6 print:hidden md:p-8">
+                <h2 className="mb-3 text-lg font-semibold">Versions publiées</h2>
+                <ul className="grid gap-1 text-sm">
+                  {versions.map((x) => (
+                    <li key={x.version}>
+                      <Link href={href(x.version)} aria-current={x.version === rules.version ? "page" : undefined}
+                        className={x.version === rules.version ? "text-charge" : "text-dim hover:text-ink"}>
+                        Version {x.version} — publiée le {formatDateTime(x.published_at)}{x.change_note ? " (modification exceptionnelle)" : ""}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Glass>
+            )}
           </div>
         </div>
       )}

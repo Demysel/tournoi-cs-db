@@ -90,6 +90,13 @@ _Mis à jour à chaque étape importante._
   - Ni litige, ni résultat non confirmé, ni motif ou refus d'inscription, ni nom réel, ni coordonnée : vérifié en base
     et par un parcours sans connexion sur toutes ces pages.
   - Tests : 18 unitaires, 61 d'intégration de la base, 12 parcours Playwright.
+- **Addendum 2 — documents PDF (en production depuis le 7 décembre 2026).**
+  - « Télécharger en PDF » (impression du navigateur, « Enregistrer en PDF ») : règlement, équipes et effectifs, poules et
+    classements, calendrier, résultats, arbre, palmarès, présentation de l'édition, feuilles de match ; joueurs avec noms
+    réels depuis l'administration seulement.
+  - En-tête du document : identité du tournoi, édition, titre, date de génération ; mise en page A4 claire.
+  - Règlement : versions publiées archivées et consultables, date et numéro affichés.
+  - Tests : 18 unitaires, 61 d'intégration de la base, 13 parcours Playwright (PDF réellement produit par Chromium).
 
 ## Mise en production
 

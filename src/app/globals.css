@@ -116,3 +116,31 @@
 .prose-rules h3, .prose-rules h4 { font-weight: 600; margin-top: 1rem; color: #fff; }
 
 dialog::backdrop { background: rgb(0 0 0 / 0.6); backdrop-filter: blur(4px); }
+
+/* --------------------------------------------------------------------------
+   Impression et « Enregistrer en PDF » (décision A2-1) : papier blanc, encre noire,
+   accent ambre conservé comme identité, en-tête d'édition et date de génération.
+   -------------------------------------------------------------------------- */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  :root {
+    --color-night: #fff; --color-graphite: #fff; --color-slate: #f4f4f5;
+    --color-ink: #0b0c0f; --color-dim: #3f4550; --color-faint: #6b7280;
+    --color-line: #d4d4d8; --color-charge: #b36b00; --color-steel: #2f5fd0;
+    --color-good: #13804f; --color-bad: #c22a2a;
+  }
+  html { color-scheme: light; }
+  body { background: #fff; font-size: 10.5pt; }
+  .atmosphere { display: none; }
+  .glass { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: #d4d4d8; border-radius: 6px; }
+  .sheen::before { display: none; }
+  .glass, tr, li { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  main { padding: 0 !important; max-width: none !important; }
+  a { color: inherit; text-decoration: none; }
+  .prose-rules, .prose-rules strong, .prose-rules h3, .prose-rules h4, .text-white { color: var(--color-ink) !important; }
+}
+@media print {
+  /* Les commandes du site n'ont pas de sens sur papier. */
+  form, button, dialog { display: none !important; }
+}

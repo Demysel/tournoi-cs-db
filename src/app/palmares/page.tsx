@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import { Empty, Glass, PageHeader, TeamMark } from "@/components/ui";
@@ -20,6 +21,7 @@ export default async function PalmaresPage() {
   const editions = (data ?? []) as Tournament[];
   return (
     <>
+      <PrintBar edition={"Toutes les éditions"} document="Palmarès" />
       <PageHeader eyebrow="Toutes les éditions" title="Palmarès" />
       {editions.length === 0 ? (
         <Empty icon={<Crown className="size-8" />} title="Aucune édition terminée">Le premier champion sera inscrit ici à l&apos;issue de la finale.</Empty>

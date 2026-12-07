@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import { LayoutGrid } from "lucide-react";
 import { MatchCard, StandingsTable } from "@/components/competition";
 import { NoTournament } from "@/components/none";
@@ -17,6 +18,7 @@ export default async function PoulesPage({ searchParams }: PageProps<"/poules">)
 
   return (
     <>
+      <PrintBar edition={current.tournament.name} document="Poules et classements" />
       <PageHeader eyebrow="Phase de poules" title="Poules et classements">
         Victoire {s.points_win} pt{s.points_win > 1 ? "s" : ""}, défaite {s.points_loss}. Classement : {s.ranking_criteria.map((c) => RANK_CRITERIA[c]?.toLowerCase() ?? c).join(", ")}. Un match nul n&apos;est ni une victoire ni une défaite.
         Les {s.qualifiers_per_group} premières de chaque poule (surlignées) vont en playoffs.

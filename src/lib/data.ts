@@ -188,11 +188,21 @@ export const getRosters = cache(async (): Promise<Map<string, RosterEntry[]>> =>
 });
 
 /** Dernière version publiée du règlement. */
-export async function getPublishedRules(tournamentId: string) {
+/** Version publiée demandée (archives), sinon la dernière. */
+export async function getPublishedRules(tournamentId: string, version?: number) {
   const supabase = await createClient();
-  const { data } = await supabase.from("rules").select("*").eq("tournament_id", tournamentId).eq("status", "published")
-    .order("version", { ascending: false }).limit(1).maybeSingle<Rules>();
+  let q = supabase.from("rules").select("*").eq("tournament_id", tournamentId).eq("status", "published");
+  if (version) q = q.eq("version", version);
+  const { data } = await q.order("version", { ascending: false }).limit(1).maybeSingle<Rules>();
   return data;
+}
+
+/** Versions publiées d'une édition, de la plus récente à la plus ancienne. */
+export async function getRulesVersions(tournamentId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("rules").select("version, published_at, change_note").eq("tournament_id", tournamentId)
+    .eq("status", "published").order("version", { ascending: false });
+  return (data ?? []) as { version: number; published_at: string; change_note: string | null }[];
 }
 
 export type Invitation = { id: string; team_id: string; profile_id: string; status: string; created_at: string; team_name?: string; steam_name?: string };

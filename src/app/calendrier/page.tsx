@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import { CalendarClock } from "lucide-react";
 import { MatchCard } from "@/components/competition";
 import { NoTournament } from "@/components/none";
@@ -25,6 +26,7 @@ export default async function CalendrierPage({ searchParams }: PageProps<"/calen
 
   return (
     <>
+      <PrintBar edition={current.tournament.name} document="Calendrier" />
       <PageHeader eyebrow={current.tournament.name} title="Calendrier">
         Les capitaines fixent leurs dates librement dans les délais de chaque phase. Heures de Paris.
       </PageHeader>

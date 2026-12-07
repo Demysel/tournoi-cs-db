@@ -1,4 +1,5 @@
 import { RpcButton, RpcForm } from "@/components/rpc";
+import { PrintBar } from "@/components/print";
 import { Badge, Glass, PageHeader } from "@/components/ui";
 import { agencyOptions, getAgencies, getTeams, getViewer } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
@@ -21,6 +22,7 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
 
   return (
     <>
+      <PrintBar edition={"Toutes les éditions"} document="Joueurs (document confidentiel)" />
       <PageHeader eyebrow="Administration" title="Joueurs">{all.length} comptes. Les données personnelles affichées ici sont réservées à l&apos;organisation.
         La vérification Steam est manuelle (aucune connexion Steam automatique). Seul le super-administrateur nomme les administrateurs.</PageHeader>
       {error && <p className="mb-4 text-bad">{error.message}</p>}

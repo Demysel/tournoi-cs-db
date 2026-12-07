@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import { GitFork } from "lucide-react";
 import { Bracket } from "@/components/competition";
 import { NoTournament } from "@/components/none";
@@ -16,6 +17,7 @@ export default async function PlayoffsPage({ searchParams }: PageProps<"/playoff
   const s = current.settings;
   return (
     <>
+      <PrintBar edition={current.tournament.name} document="Tableau de la phase finale" />
       <PageHeader eyebrow="Phase finale" title="Playoffs">
         Élimination directe en {FORMAT[s.playoff_format]}, finale en {FORMAT[s.final_format]}. Le vainqueur de chaque match avance automatiquement dès que le résultat est confirmé.
       </PageHeader>

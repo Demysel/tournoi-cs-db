@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PrintBar } from "@/components/print";
 import { Swords } from "lucide-react";
 import { MatchCard } from "@/components/competition";
 import { NoTournament } from "@/components/none";
@@ -17,6 +18,7 @@ export default async function ResultatsPage({ searchParams }: PageProps<"/result
     .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
   return (
     <>
+      <PrintBar edition={current.tournament.name} document="Résultats" />
       <PageHeader eyebrow={current.tournament.name} title="Résultats">
         Seuls les résultats confirmés par les deux équipes ou par l&apos;organisation sont affichés et comptent au classement.
       </PageHeader>

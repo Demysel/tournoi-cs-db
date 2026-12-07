@@ -34,15 +34,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <div className="atmosphere" aria-hidden />
         <Nav me={me} />
         {viewer && !viewer.profile.is_active && (
-          <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-bad">Votre compte est désactivé : vous pouvez consulter le site mais plus agir. Contactez l&apos;organisation.</p>
+          <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-bad print:hidden">Votre compte est désactivé : vous pouvez consulter le site mais plus agir. Contactez l&apos;organisation.</p>
         )}
         {viewer?.adminExpired && (
-          <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-charge">
+          <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-charge print:hidden">
             Votre session d&apos;administration a plus de 12 h : déconnectez-vous puis reconnectez-vous pour retrouver vos droits d&apos;administration.
           </p>
         )}
         {maintenance?.maintenance && (
-          <div className="mx-auto mt-4 w-full max-w-6xl px-4 md:px-6">
+          <div className="mx-auto mt-4 w-full max-w-6xl px-4 print:hidden md:px-6">
             <Notice tone="accent">
               <strong>Maintenance en cours.</strong> {maintenance.message ?? "Inscriptions, saisie des résultats et création de matchs sont suspendues."}{" "}
               Le site reste consultable ; aucune donnée n&apos;est perdue.
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense><EditionNote /></Suspense>
         <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-10 md:px-6 md:pt-16">{children}</main>
         <Toaster />
-        <footer className="border-t border-line">
+        <footer className="border-t border-line print:hidden">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between md:px-6">
             <div className="flex items-center gap-3">
               <Logo className="size-6 text-ink" />
