@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { Appeal, Decision, DecisionEvent } from "./discipline";
+import type { Member, TeamStat } from "./stats";
 import type { Agency, Group, Match, Profile, Registration, Round, Rules, Settings, Slot, Standing, Team, Tournament } from "./types";
 
 export type Viewer = {
@@ -91,6 +92,25 @@ export const getAgencies = cache(async (): Promise<Agency[]> => {
   const supabase = await createClient();
   const { data } = await supabase.from("agencies").select("*").order("name");
   return data ?? [];
+});
+
+/** Choix d'agence : agences actives, plus celle déjà rattachée (une agence désactivée reste à qui l'a). */
+export const agencyOptions = (agencies: Agency[], keep?: string | null) =>
+  agencies.filter((a) => a.is_active || a.id === keep).map((a) => ({ value: a.id, label: a.name }));
+
+/** Lignes de public.team_stats() (données validées) et effectifs avec l'agence actuelle de chaque joueur. */
+export const getStats = cache(async () => {
+  const supabase = await createClient();
+  const [{ data: rows }, { data: mem }] = await Promise.all([
+    supabase.rpc("team_stats"),
+    // shortcut: limité à 1000 lignes par l'API (max_rows), à paginer si les effectifs cumulés le dépassent
+    supabase.from("team_members").select("team_id, profile_id, profiles(steam_name, agency_id)"),
+  ]);
+  const members: Member[] = (mem ?? []).map((m) => {
+    const p = m.profiles as unknown as { steam_name: string; agency_id: string | null } | null;
+    return { team_id: m.team_id, profile_id: m.profile_id, steam_name: p?.steam_name ?? "Joueur", agency_id: p?.agency_id ?? null };
+  });
+  return { rows: (rows ?? []) as TeamStat[], members };
 });
 
 export async function getMatches(tournamentId: string): Promise<Match[]> {

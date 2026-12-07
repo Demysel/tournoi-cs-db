@@ -4,7 +4,7 @@ import { Crown, LogOut, UserMinus } from "lucide-react";
 import { CopyCode, InviteSearch, LogoUpload, RegisterTeam } from "@/components/espace";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader, TeamMark } from "@/components/ui";
-import { getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getSuspended, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
+import { agencyOptions, getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getSuspended, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
 import { formatDateTime, isPast } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { RosterRequest } from "@/lib/types";
@@ -17,7 +17,6 @@ export const metadata: Metadata = { title: "Mon équipe" };
 export default async function MonEquipePage() {
   const v = await requireViewer("/espace/equipe");
   const [agencies, teams, rosters, current, invitations] = await Promise.all([getAgencies(), getTeams(), getRosters(), getTournament(), getMyInvitations(v.userId)]);
-  const agencyOptions = agencies.map((a) => ({ value: a.id, label: a.name }));
 
   if (!v.teamId) {
     return (
@@ -46,7 +45,7 @@ export default async function MonEquipePage() {
               fields={[
                 { name: "p_name", label: "Nom de l'équipe", required: true, placeholder: "2 à 40 caractères" },
                 { name: "p_tag", label: "Tag (facultatif)", placeholder: "2 à 6 lettres ou chiffres", hint: "Affiché à côté du nom, ex. [DEF]." },
-                { name: "p_agency_id", label: "Agence de rattachement", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencyOptions },
+                { name: "p_agency_id", label: "Agence de rattachement", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencyOptions(agencies, v.profile.agency_id) },
               ]} />
           </Glass>
           <Glass className="p-6 md:p-8">
@@ -242,7 +241,7 @@ export default async function MonEquipePage() {
                 fields={[
                   { name: "p_name", label: "Nom", required: true, defaultValue: team.name, hint: locked ? "Figé après la clôture des inscriptions." : undefined },
                   { name: "p_tag", label: "Tag", defaultValue: team.tag },
-                  { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: team.agency_id, options: agencyOptions },
+                  { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: team.agency_id, options: agencyOptions(agencies, team.agency_id) },
                 ]} />
             </Glass>
           )}

@@ -12,7 +12,7 @@ export default async function InscriptionPage() {
   return (
     <AuthShell eyebrow="Rejoindre le tournoi" title="Créer un compte" wide
       intro="Un compte par salarié. Vous pourrez ensuite créer votre équipe ou en rejoindre une avec son code d'invitation.">
-      <SignupForm agencies={agencies} />
+      <SignupForm agencies={agencies.filter((a) => a.is_active)} />
     </AuthShell>
   );
 }

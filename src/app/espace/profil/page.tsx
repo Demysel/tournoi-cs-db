@@ -3,7 +3,7 @@ import { NewPasswordForm } from "@/components/auth-forms";
 import { DeleteAccount, SignOutButtons } from "@/components/espace";
 import { RpcForm } from "@/components/rpc";
 import { Glass, PageHeader } from "@/components/ui";
-import { getAgencies, requireViewer } from "@/lib/data";
+import { agencyOptions, getAgencies, requireViewer } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profil" };
@@ -34,7 +34,7 @@ export default async function ProfilPage() {
               { name: "p_steam_id64", label: "SteamID64", defaultValue: priv?.steam_id64, placeholder: "7656119…", hint: "17 chiffres. Obligatoire pour inscrire l'équipe." },
               { name: "p_steam_profile_url", label: "Lien du profil Steam", defaultValue: priv?.steam_profile_url, placeholder: "https://steamcommunity.com/profiles/…",
                 hint: priv?.steam_verified_at ? "Vérifié par l'organisation. Le modifier annule la vérification." : "Vérifié à la main par l'organisation (pas de connexion Steam). Obligatoire pour inscrire l'équipe." },
-              { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencies.map((a) => ({ value: a.id, label: a.name })) },
+              { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencyOptions(agencies, v.profile.agency_id) },
             ]}
           />
         </Glass>

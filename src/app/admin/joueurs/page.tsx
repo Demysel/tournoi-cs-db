@@ -1,6 +1,6 @@
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, PageHeader } from "@/components/ui";
-import { getAgencies, getTeams, getViewer } from "@/lib/data";
+import { agencyOptions, getAgencies, getTeams, getViewer } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,7 +55,7 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
                     { name: "p_last_name", label: "Nom", required: true, defaultValue: p.last_name },
                     { name: "p_steam_id64", label: "SteamID64", defaultValue: p.steam_id64 },
                     { name: "p_steam_profile_url", label: "Lien du profil Steam", defaultValue: p.steam_profile_url, placeholder: "https://steamcommunity.com/profiles/…", wide: true },
-                    { name: "p_agency_id", label: "Agence", type: "select", defaultValue: p.agency_id, options: agencies.map((a) => ({ value: a.id, label: a.name })) },
+                    { name: "p_agency_id", label: "Agence", type: "select", defaultValue: p.agency_id, options: agencyOptions(agencies, p.agency_id) },
                   ]} />
                 <div className="flex flex-wrap gap-2">
                   <RpcButton fn="admin_set_player_active" args={{ p_profile: p.id, p_active: !p.is_active }} label={p.is_active ? "Désactiver le compte" : "Réactiver le compte"}

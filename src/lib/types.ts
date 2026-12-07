@@ -6,7 +6,7 @@ export type MatchStatus =
 export type MatchFormat = "bo1" | "bo3" | "bo5";
 export type Phase = "groups" | "playoffs";
 
-export type Agency = { id: string; name: string; city: string | null };
+export type Agency = { id: string; name: string; city: string | null; info: string | null; is_active: boolean };
 export type Profile = { id: string; steam_name: string; agency_id: string | null; role: "player" | "admin" | "superadmin"; is_active: boolean; created_at: string };
 export type Team = {
   id: string; tournament_id: string; name: string; tag: string | null; logo_url: string | null; agency_id: string | null;

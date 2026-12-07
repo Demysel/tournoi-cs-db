@@ -70,6 +70,14 @@ _Mis à jour à chaque étape importante._
   - Mon espace : décisions qui me visent, moi ou mon équipe ; recours motivé (7 jours, joueur visé ou capitaine) ;
     réponse motivée de l'administration (maintenue, modifiée, annulée), compteur des recours dans le menu.
   - Tests : 17 unitaires, 51 d'intégration de la base, 8 parcours Playwright.
+- **Addendum 2 — agences et statistiques (testé, pas encore en production).**
+  - Administration → Agences : nom, ville, informations complémentaires ; désactivation / réactivation (plus proposée,
+    rattachements conservés, vérifié en base) ; joueurs rattachés, équipes par édition, statistiques de chaque agence.
+  - Équipes mono-agence ou multi-agences par édition (réglage existant, affiché dans « Le tournoi » et le règlement),
+    désormais couvert par les tests.
+  - Page publique « Statistiques et Hall of Fame » : champions et finalistes, joueurs les plus titrés, agences les plus
+    titrées et les plus représentées ; tableaux par agence, par équipe et par édition, par joueur. Données validées seulement.
+  - Tests : 18 unitaires, 55 d'intégration de la base, 10 parcours Playwright.
 
 ## Mise en production
 

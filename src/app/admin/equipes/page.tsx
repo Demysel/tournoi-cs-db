@@ -1,7 +1,7 @@
 import { Crown } from "lucide-react";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, PageHeader, TeamMark } from "@/components/ui";
-import { getAgencies, getRosters, getTeams, getTournament } from "@/lib/data";
+import { agencyOptions, getAgencies, getRosters, getTeams, getTournament } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
 import type { RosterRequest } from "@/lib/types";
 
@@ -24,7 +24,6 @@ export default async function AdminEquipesPage() {
   const pseudo = new Map((profiles ?? []).map((p) => [p.id as string, p.steam_name as string]));
   const inTeam = new Set([...teams.keys()].flatMap((id) => rosters.get(id) ?? []).map((r) => r.profile_id));
   const free = (profiles ?? []).filter((p) => !inTeam.has(p.id) && p.is_active).map((p) => ({ value: p.id as string, label: p.steam_name as string }));
-  const agencyOptions = agencies.map((a) => ({ value: a.id, label: a.name }));
   const list = [...teams.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
   return (
@@ -80,7 +79,7 @@ export default async function AdminEquipesPage() {
                       fields={[
                         { name: "p_name", label: "Nom", required: true, defaultValue: t.name },
                         { name: "p_tag", label: "Tag", defaultValue: t.tag },
-                        { name: "p_agency_id", label: "Agence", type: "select", defaultValue: t.agency_id, options: agencyOptions },
+                        { name: "p_agency_id", label: "Agence", type: "select", defaultValue: t.agency_id, options: agencyOptions(agencies, t.agency_id) },
                         { name: "p_logo_url", label: "Adresse du logo", defaultValue: t.logo_url, hint: "Vide = pas de logo." },
                       ]} />
                     <div>
@@ -126,7 +125,7 @@ export default async function AdminEquipesPage() {
               fields={[
                 { name: "p_name", label: "Nom", required: true },
                 { name: "p_tag", label: "Tag" },
-                { name: "p_agency_id", label: "Agence", type: "select", required: true, options: agencyOptions },
+                { name: "p_agency_id", label: "Agence", type: "select", required: true, options: agencyOptions(agencies) },
                 { name: "p_captain", label: "Capitaine", type: "select", required: true, options: free },
               ]} />
           )}
