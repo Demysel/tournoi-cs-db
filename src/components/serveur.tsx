@@ -1,4 +1,5 @@
 // Serveur de jeu CS2 (MatchZy) d'un match : gestion (administration), accès (équipes), statistiques des joueurs.
+import { lookup } from "node:dns/promises";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, buttonClass } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
@@ -68,9 +69,11 @@ export async function AdminServerPanel({ matchId }: { matchId: string }) {
 }
 
 /** Accès au serveur pour les deux équipes (et l'administration, en spectateur). */
-export function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
+export async function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
   if (s.status === "finished") return null;
   const addr = `${s.host}:${s.port}`;
+  // Steam n'ouvre pas steam://connect avec un nom d'hôte, seulement avec l'adresse IP (essai réel) : on résout le nom.
+  const ip = await lookup(s.host, { family: 4 }).then((r) => r.address, () => s.host);
   return (
     <Glass className="p-6 md:p-8 lg:col-span-2">
       <h2 className="display mb-1 text-3xl">Serveur de jeu</h2>
@@ -83,7 +86,7 @@ export function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
         <>
           <div className="flex flex-wrap items-center gap-4">
             {/* Pas de mot de passe dans le lien : CS2 ne rejoignait pas avec (essai réel) ; MatchZy expulse qui n'est pas inscrit. */}
-            <a href={`steam://connect/${addr}`} className={buttonClass()}>Rejoindre la partie</a>
+            <a href={`steam://connect/${ip}:${s.port}`} className={buttonClass()}>Rejoindre la partie</a>
             <Badge tone={s.status === "live" ? "accent" : "muted"}>{STATUS[s.status]}</Badge>
           </div>
           <p className="mt-4 text-sm text-dim">
