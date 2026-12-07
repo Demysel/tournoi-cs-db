@@ -13,7 +13,8 @@ async function sendToDatHost(host: string, port: number, line: string): Promise<
   const api = `${process.env.DATHOST_API_URL ?? "https://dathost.com"}/api/0.1/game-servers`;
   const headers = { authorization: `Basic ${Buffer.from(`${email}:${password}`).toString("base64")}` };
   const list = await fetch(api, { headers, cache: "no-store" });
-  if (!list.ok) return `DatHost refuse l'accès (HTTP ${list.status}) : vérifiez l'e-mail et le mot de passe DatHost.`;
+  // fetch retire l'en-tête Authorization s'il suit une redirection vers un autre domaine : le dire, sinon on cherche le mauvais coupable.
+  if (!list.ok) return `DatHost refuse l'accès (HTTP ${list.status})${list.redirected ? `, après redirection vers ${new URL(list.url).host}` : ""} : vérifiez l'e-mail et le mot de passe DatHost.`;
   const s = ((await list.json()) as DatHostServer[]).find((x) => (x.ip === host || x.raw_ip === host) && x.ports?.game === port);
   if (!s) return `aucun serveur ${host}:${port} sur le compte DatHost.`;
   if (!s.on) {
