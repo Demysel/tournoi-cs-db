@@ -22,7 +22,7 @@ async function edition() {
   const tag = uid();
   const pool = Array.from({ length: 7 }, (_, i) => `Carte${i + 1}-${tag}`);
   for (const name of pool) await ok(admin.db, "admin_save_map", { p_id: null, p_name: name, p_pm_available: true });
-  const t = await makeOpenTournament(admin, { group_format: "bo3" });
+  const t = await makeOpenTournament(admin, { group_format: "bo3", min_players: 4 });
   const teams = await registerTeams(admin, t, agency, 3);
   await drawAndLaunch(admin, t, [teams.map((x) => x.teamId)]);
   await ok(admin.db, "admin_update_veto_settings", { p_tournament: t, p: { veto_enabled: true, map_pool: pool } });
@@ -97,7 +97,7 @@ describe("serveurs de jeu", () => {
     const plan = (await sql<{ map: string; side: string | null; team_id: string | null }>(
       `select p.map, s.side, s.team_id from public.vetoes v join public.veto_actions p on p.veto_id = v.id and p.kind in ('pick', 'decider')
        left join public.veto_actions s on s.veto_id = v.id and s.kind = 'side' and s.map = p.map where v.match_id = $1 order by p.step`, [m.id]));
-    expect(cfg).toMatchObject({ matchid: no, num_maps: 3, skip_veto: true, clinch_series: true, players_per_team: 5 });
+    expect(cfg).toMatchObject({ matchid: no, num_maps: 3, skip_veto: true, clinch_series: true, players_per_team: 4, min_players_to_ready: 4 });
     expect(cfg.team1.id).toBe(m.team_a_id);
     expect(Object.keys(cfg.team1.players).sort()).toEqual([...idsA].sort());
     expect(Object.keys(cfg.team2.players).sort()).toEqual([...idsB].sort());
