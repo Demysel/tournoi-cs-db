@@ -33,7 +33,7 @@ _Mis à jour à chaque étape importante._
       finale compris) ;
     - affichage mobile.
 
-- **Addendum 1 (local, testé ; pas encore en production).**
+- **Addendum 1 (testé, en production depuis le 7 décembre 2026).**
   - Éditions (créer, dupliquer, ouvrir, clôturer, archiver, consulter les anciennes), équipes par édition.
   - Super-administrateur, sessions d'administration de 12 h.
   - Clôture des inscriptions, tirage au sort (aperçu, relance, modification, validation), lancement.
@@ -46,7 +46,9 @@ _Mis à jour à chaque étape importante._
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 6 migrations appliquées.
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 12 migrations appliquées ;
+  tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
+  Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
   les fonctions sécurisées appelables par les connectés (chaque fonction vérifie les droits)
   et `is_admin()` par les visiteurs (utilisée par les règles de lecture).
@@ -55,8 +57,9 @@ _Mis à jour à chaque étape importante._
 
 ## Reste à faire (de votre côté)
 
-- Régler *Authentication* dans Supabase (README, étapes 3 à 6), puis nommer le premier
-  administrateur.
+- Régler *Authentication* dans Supabase (README, étapes 3 à 6).
+- Activer la protection contre les mots de passe divulgués (Supabase → *Authentication* →
+  *Sign In / Providers* → *Email* → « Prevent use of leaked passwords »).
 - Brevo : clé API dans le coffre Supabase, adresse d'expédition, crochet « Send Email » (README, étape 4).
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
