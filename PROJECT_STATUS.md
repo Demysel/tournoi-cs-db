@@ -70,7 +70,7 @@ _Mis à jour à chaque étape importante._
   - Mon espace : décisions qui me visent, moi ou mon équipe ; recours motivé (7 jours, joueur visé ou capitaine) ;
     réponse motivée de l'administration (maintenue, modifiée, annulée), compteur des recours dans le menu.
   - Tests : 17 unitaires, 51 d'intégration de la base, 8 parcours Playwright.
-- **Addendum 2 — agences et statistiques (testé, pas encore en production).**
+- **Addendum 2 — agences et statistiques (en production depuis le 7 décembre 2026).**
   - Administration → Agences : nom, ville, informations complémentaires ; désactivation / réactivation (plus proposée,
     rattachements conservés, vérifié en base) ; joueurs rattachés, équipes par édition, statistiques de chaque agence.
   - Équipes mono-agence ou multi-agences par édition (réglage existant, affiché dans « Le tournoi » et le règlement),
@@ -81,7 +81,7 @@ _Mis à jour à chaque étape importante._
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 15 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 16 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
