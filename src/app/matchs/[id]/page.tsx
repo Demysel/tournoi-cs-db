@@ -106,7 +106,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
     supabase.from("match_evidence").select("*").eq("match_id", m.id).order("created_at"),
     supabase.from("tournament_settings").select("*").eq("tournament_id", m.tournament_id).maybeSingle<Settings>(),
     supabase.from("match_messages").select("*").eq("match_id", m.id).order("created_at").limit(200),
-    supabase.from("tournaments").select("status").eq("id", m.tournament_id).maybeSingle<{ status: string }>(),
+    supabase.from("tournaments").select("status, suspended_phases").eq("id", m.tournament_id).maybeSingle<{ status: string; suspended_phases: string[] }>(),
   ]);
   const messages = (msgs ?? []) as MatchMessage[];
   const code = [...messages].reverse().find((x) => x.is_code);
@@ -124,6 +124,11 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {!launched && open && <div className="lg:col-span-2"><Notice tone="accent">La compétition n&apos;est pas encore lancée par l&apos;organisation : planification et résultats ouvriront au lancement.</Notice></div>}
+      {open && tour?.suspended_phases.includes(m.phase) && (
+        <div className="lg:col-span-2">
+          <Notice tone="accent">Phase suspendue par l&apos;organisation : créneaux et résultats sont gelés jusqu&apos;à la reprise. Le salon du match reste ouvert.</Notice>
+        </div>
+      )}
       {m.status === "replay_needed" && (
         <div className="lg:col-span-2">
           <Notice tone="accent">

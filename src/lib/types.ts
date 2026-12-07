@@ -18,7 +18,7 @@ export type Tournament = {
   id: string; name: string; slug: string; tagline: string; description: string; status: TournamentStatus;
   phase: Phase | null; registration_opens_at: string | null; registration_closes_at: string | null;
   starts_at: string | null; ends_at: string | null; champion_team_id: string | null; created_at: string; updated_at: string;
-  year: number | null; archived_at: string | null;
+  year: number | null; archived_at: string | null; suspended_phases: Phase[];
 };
 export type Settings = {
   tournament_id: string; max_teams: number | null; max_teams_per_agency: number | null; require_same_agency: boolean;

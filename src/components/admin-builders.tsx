@@ -1,10 +1,13 @@
 "use client";
 // Préparation des poules et de l'arbre : propositions calculées dans le navigateur, création validée par la base.
+// Suppression d'une édition de test.
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Shuffle } from "lucide-react";
 import { bracketSize, seedOrder, type StandingRef, type TeamRef } from "@/lib/engine";
-import { Confirm, Feedback, useRpc } from "./rpc";
-import { Button, Select, cx } from "./ui";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { Confirm, Feedback, toast, useRpc } from "./rpc";
+import { Button, Field, Input, Select, cx } from "./ui";
 
 type T = TeamRef & { name: string };
 const letter = (i: number) => String.fromCharCode(65 + i);
@@ -114,6 +117,59 @@ export function BracketBuilder({ tournamentId, seeds, names, groupNames, incompl
               Générer l&apos;arbre
             </Button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Suppression définitive d'une édition (super-administrateur) : le nom est tapé en confirmation, la base efface
+ * l'édition et renvoie ses fichiers (captures, logos), effacés ensuite par l'API Storage.
+ */
+export function DeleteEdition({ editions }: { editions: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const { run, pending, state, setState } = useRpc();
+  const [id, setId] = useState("");
+  const [typed, setTyped] = useState("");
+  const target = editions.find((x) => x.id === id);
+
+  async function go() {
+    const files = await run<{ evidence: string[]; logos: string[] }>("admin_delete_tournament", { p_tournament: id, p_confirm: typed });
+    if (!files) return;
+    const db = supabaseBrowser();
+    const results = await Promise.all([
+      files.evidence.length ? db.storage.from("match-evidence").remove(files.evidence) : { error: null },
+      files.logos.length ? db.storage.from("team-logos").remove(files.logos) : { error: null },
+    ]);
+    toast(results.some((r) => r.error) ? "Édition supprimée ; certains fichiers n'ont pas pu être effacés du stockage." : "Édition supprimée.");
+    setId("");
+    setTyped("");
+    router.replace("/admin/tournoi");
+  }
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Édition à supprimer">
+        <Select value={id} onChange={(e) => { setId(e.target.value); setTyped(""); setState({}); }}>
+          <option value="">—</option>
+          {editions.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </Select>
+      </Field>
+      <Field label="Nom de l'édition, tapé pour confirmer" hint={target ? `À taper : ${target.name}` : undefined}>
+        <Input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!target} autoComplete="off" spellCheck={false} />
+      </Field>
+      <div className="flex flex-col gap-3 sm:col-span-full">
+        <Feedback state={state} />
+        <div>
+          <Confirm danger onConfirm={go}
+            text={`Supprimer définitivement « ${target?.name ?? ""} » ? Équipes, inscriptions, matchs, résultats, captures et logos de cette édition seront effacés. Les comptes des joueurs sont conservés.`}>
+            {(open) => (
+              <Button type="button" variant="danger" onClick={open} disabled={!target || typed.trim() !== target.name || pending} aria-busy={pending}>
+                {pending ? "Suppression…" : "Supprimer l'édition"}
+              </Button>
+            )}
+          </Confirm>
         </div>
       </div>
     </div>

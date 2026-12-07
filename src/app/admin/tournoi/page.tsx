@@ -1,23 +1,39 @@
 import Link from "next/link";
+import { DeleteEdition } from "@/components/admin-builders";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader } from "@/components/ui";
-import { getTournament } from "@/lib/data";
+import { getTournament, getViewer } from "@/lib/data";
 import { FORMAT, RANK_CRITERIA, TOURNAMENT_STATUS, formatDate, toParisInput } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
-import type { Tournament, TournamentStatus } from "@/lib/types";
+import type { Phase, Tournament, TournamentStatus } from "@/lib/types";
 
 export const metadata = { title: "Éditions" };
 
 const FORMATS = Object.entries(FORMAT).map(([value, label]) => ({ value, label }));
 const CRITERIA = Object.entries(RANK_CRITERIA).map(([value, label]) => ({ value, label }));
+const PHASES: [Phase, string][] = [["groups", "phase de poules"], ["playoffs", "phase finale"]];
 type Summary = { approved: number; pending: number; incomplete: { team_id: string; name: string; starters: number; required: number }[] };
 
 export default async function AdminTournoiPage({ searchParams }: PageProps<"/admin/tournoi">) {
   const { edition } = await searchParams;
   const current = await getTournament(typeof edition === "string" ? edition : undefined);
   const supabase = await createClient();
-  const { data: all } = await supabase.from("tournaments").select("*").order("created_at", { ascending: false });
+  const [{ data: all }, viewer] = await Promise.all([
+    supabase.from("tournaments").select("*").order("created_at", { ascending: false }),
+    getViewer(),
+  ]);
   const editions = (all ?? []) as Tournament[];
+  const remove = viewer?.isSuperadmin && editions.length > 0 && (
+    <Glass className="p-6 md:p-8">
+      <h2 className="mb-2 text-lg font-semibold">Supprimer une édition de test</h2>
+      <p className="mb-6 text-sm text-dim">
+        Réservé au super-administrateur, pour les éditions créées lors d&apos;essais sur le site. Irréversible : équipes, inscriptions,
+        matchs, résultats, captures, logos et annonces de l&apos;édition sont effacés ; les comptes des joueurs sont conservés et la suppression
+        est inscrite au journal. Pour garder une édition sans qu&apos;elle soit modifiable, archivez-la plutôt.
+      </p>
+      <DeleteEdition editions={editions.map((x) => ({ id: x.id, name: x.name }))} />
+    </Glass>
+  );
 
   const create = (
     <Glass className="p-6 md:p-8">
@@ -34,7 +50,7 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
         ]} />
     </Glass>
   );
-  if (!current) return <><PageHeader eyebrow="Administration" title="Éditions" />{create}</>;
+  if (!current) return <><PageHeader eyebrow="Administration" title="Éditions" /><div className="grid gap-6">{create}{remove}</div></>;
   const { tournament: t, settings: s } = current;
   const archived = !!t.archived_at;
   const started = t.status === "in_progress" || t.status === "finished";
@@ -56,6 +72,7 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
           {t.year && <Badge>{t.year}</Badge>}
           <Badge tone="accent">{TOURNAMENT_STATUS[t.status]}</Badge>
           {archived && <Badge tone="bad">Archivée</Badge>}
+          {t.suspended_phases.map((p) => <Badge key={p} tone="bad">{PHASES.find((x) => x[0] === p)?.[1]} suspendue</Badge>)}
         </span>
       </PageHeader>
       <div className="grid gap-6">
@@ -95,6 +112,32 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
             </div>
           )}
         </Glass>
+
+        {!archived && t.status === "in_progress" && (
+          <Glass className="p-6 md:p-8">
+            <h2 className="mb-2 text-lg font-semibold">Suspendre une phase</h2>
+            <p className="mb-6 text-sm text-dim">
+              Les capitaines ne peuvent plus proposer de créneau ni déclarer ou confirmer de résultat pour les matchs de la phase ;
+              l&apos;administration garde la main et le salon des matchs reste ouvert. Les équipes inscrites sont prévenues (site et e-mail),
+              les relances s&apos;arrêtent et rien n&apos;est supprimé. À la reprise, prolongez si besoin les dates limites (onglet Matchs).
+            </p>
+            <div className="grid gap-6">
+              {PHASES.filter(([p]) => p === t.phase || t.suspended_phases.includes(p)).map(([p, label]) =>
+                t.suspended_phases.includes(p) ? (
+                  <div key={p}>
+                    <RpcButton fn="admin_suspend_phase" args={{ p_tournament: t.id, p_phase: p, p_suspend: false }} variant="primary"
+                      label={`Reprendre la ${label}`} confirm={`Reprendre la ${label} ? Les équipes sont prévenues.`} success="Phase reprise." />
+                  </div>
+                ) : (
+                  <RpcForm key={p} fn="admin_suspend_phase" fixed={{ p_tournament: t.id, p_phase: p, p_suspend: true }}
+                    submit={`Suspendre la ${label}`} success="Phase suspendue." confirm={`Suspendre la ${label} ? Les équipes sont prévenues.`}
+                    fields={[{ name: "p_reason", label: `Motif de la suspension (${label})`, required: true, wide: true,
+                      hint: "Envoyé aux équipes et inscrit au journal." }]} />
+                ),
+              )}
+            </div>
+          </Glass>
+        )}
 
         <Glass className="p-6 md:p-8">
           <h2 className="mb-6 text-lg font-semibold">Informations et dates (heure de Paris)</h2>
@@ -183,6 +226,7 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
             en privilégiant celle dont les inscriptions sont ouvertes ou qui est en cours. Cliquez une édition pour modifier ses réglages ici.
           </p>
         </Glass>
+        {remove}
       </div>
     </>
   );

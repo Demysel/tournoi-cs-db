@@ -44,6 +44,14 @@ _Mis à jour à chaque étape importante._
   - Journal filtrable (équipe, joueur, match, auteur, action) avec avant / après.
   - Tests : 12 unitaires, 33 d'intégration de la base, 5 parcours Playwright.
 
+- **Addendum 2 — maintenance (testé, local).**
+  - Mode maintenance (Administration → Site) : message, bandeau sur toutes les pages, inscriptions, résultats et création
+    de matchs bloqués pour tous, relances arrêtées, journalisé.
+  - Suspension / reprise d'une phase (Administration → Éditions) : motif obligatoire, équipes prévenues, journalisée.
+  - Suppression d'une édition de test (super-administrateur, nom tapé), fichiers compris.
+  - Correctif : un capitaine ne pouvait pas déposer le logo de son équipe (règle d'accès du stockage).
+  - Tests : 12 unitaires, 36 d'intégration de la base, 6 parcours Playwright.
+
 ## Mise en production
 
 - **Supabase** : projet `tournoi-cs2` créé (région Paris), les 12 migrations appliquées ;

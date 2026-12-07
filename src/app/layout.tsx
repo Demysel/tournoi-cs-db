@@ -7,6 +7,8 @@ import { getViewer } from "@/lib/data";
 import { Toaster } from "@/components/rpc";
 import { Suspense } from "react";
 import { EditionNote } from "@/components/edition-note";
+import { Notice } from "@/components/ui";
+import { createClient } from "@/lib/supabase/server";
 
 const saira = localFont({ src: "./fonts/saira.woff2", variable: "--font-saira", weight: "100 900", display: "swap", declarations: [{ prop: "font-stretch", value: "50% 125%" }] });
 const instrument = localFont({ src: "./fonts/instrument-sans.woff2", variable: "--font-instrument", weight: "400 700", display: "swap" });
@@ -20,7 +22,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#07080b", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const viewer = await getViewer();
+  const [viewer, { data: notice }] = await Promise.all([getViewer(), (await createClient()).rpc("site_notice")]);
+  const maintenance = notice as { maintenance: boolean; message: string | null } | null;
   const me = viewer ? { name: viewer.profile.steam_name, unread: viewer.unread, isAdmin: viewer.isAdmin } : null;
   return (
     <html lang="fr" className={`${saira.variable} ${instrument.variable} ${jetbrains.variable} antialiased`}>
@@ -37,6 +40,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <p className="mx-auto mt-4 max-w-6xl px-4 text-sm text-charge">
             Votre session d&apos;administration a plus de 12 h : déconnectez-vous puis reconnectez-vous pour retrouver vos droits d&apos;administration.
           </p>
+        )}
+        {maintenance?.maintenance && (
+          <div className="mx-auto mt-4 w-full max-w-6xl px-4 md:px-6">
+            <Notice tone="accent">
+              <strong>Maintenance en cours.</strong> {maintenance.message ?? "Inscriptions, saisie des résultats et création de matchs sont suspendues."}{" "}
+              Le site reste consultable ; aucune donnée n&apos;est perdue.
+            </Notice>
+          </div>
         )}
         <Suspense><EditionNote /></Suspense>
         <main id="contenu" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-10 md:px-6 md:pt-16">{children}</main>

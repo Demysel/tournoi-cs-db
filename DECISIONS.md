@@ -85,6 +85,9 @@ Ces décisions remplacent F2, F3, F7, F8, F11, F18 et F24 là où elles diffère
 | A2-5 | **Pas d'illustrations Valve** des cartes (droits d'auteur) : tuiles stylisées générées. | Propriété intellectuelle. |
 | A2-6 | **Veto désactivé par défaut** pour chaque édition tant que le test réel à 10 joueurs en partie privée n'est pas fait. | Addendum §9.11 : ne rien activer qui dépend d'une capacité CS2 non vérifiée. |
 | A2-7 | **Suppression d'une édition de test** : super-administrateur seulement, avec confirmation tapée. | Addendum §7 ; action irréversible. |
+| A2-8 | **Maintenance = gel pour tous, administration comprise** : inscriptions des équipes (et création d'équipe), saisie et confirmation des résultats (forfaits compris), création de matchs ; vérifié par des déclencheurs en base, quel que soit le chemin. Lecture, salons et réglages restent possibles ; relances arrêtées ; rien n'est supprimé. | Addendum §7 ; pour agir, l'administration lève la maintenance. |
+| A2-9 | **Suspension d'une phase = gel des capitaines seulement** (créneaux, résultats) pour les matchs de la phase ; l'administration garde la main ; salon du match et signalements restent ouverts ; équipes prévenues ; relances arrêtées ; les dates limites ne sont pas décalées automatiquement (prolongation manuelle à la reprise). | Addendum §7 : une pause sportive se règle par l'organisation ; ne rien décaler sans décision. |
+| A2-10 | **Suppression d'une édition** : tout ce qui lui appartient (équipes, inscriptions, matchs, résultats, annonces, captures, logos) ; les comptes restent ; le journal garde une ligne avec le nom et les volumes. Une édition archivée se supprime aussi. | Addendum §7 : nettoyer les éditions d'essai. |
 
 ## Points d'infrastructure à connaître
 
