@@ -197,7 +197,7 @@ lit le match sur le site (joueurs inscrits par SteamID, cartes et côtés du vet
    Cinq essais de chargement ratés : l'administration est prévenue et colle la commande à la main.
 4. **Serveur manuel, ou match sans heure** : *Matchs → Gérer → Serveur de jeu → Attribuer le serveur*, puis coller la
    commande `matchzy_loadmatch_url …` affichée dans la console du serveur (RCON).
-   Dans les deux cas, les équipes voient sur la page du match « Rejoindre la partie » (`steam://connect/adresse:port`,
+   Dans les deux cas, les équipes voient sur la page du match « Rejoindre la partie » (`steam://run/730//+connect%20IP:port`, jeu ouvert ou fermé,
    sans mot de passe : MatchZy expulse quiconque n'est pas inscrit) et, en secours, `connect adresse:port` pour la
    console de CS2 ; les administrateurs ayant un SteamID entrent en spectateurs et voient l'adresse CSTV. Les joueurs
    tapent `.ready` ; pauses `.pause` / `.tech` (réglages MatchZy).

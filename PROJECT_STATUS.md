@@ -110,7 +110,7 @@ _Mis à jour à chaque étape importante._
     Render), joueurs prévenus quand MatchZy a lu le match. Testé contre un faux DatHost local, pas encore contre DatHost.
   - Matchs → Gérer : attribution à la main, état du chargement, commande de chargement (secours), scores reçus, erreurs,
     libération.
-  - Page du match : « Rejoindre la partie » (`steam://connect/adresse:port`, sans mot de passe) et `connect …` en
+  - Page du match : « Rejoindre la partie » (`steam://run/730//+connect%20IP:port`, sans mot de passe, jeu ouvert ou fermé ; nom d'hôte résolu en IP) et `connect …` en
     secours ; CSTV pour l'administration ; statistiques des joueurs par carte, publiques une fois le match terminé.
     Le lien sans mot de passe reste à essayer sur le vrai serveur (avec mot de passe, CS2 s'ouvrait sans rejoindre).
   - API pour le serveur : `GET /api/cs2/matchs/<n>` (configuration) et `POST /api/cs2/evenements` (événements),

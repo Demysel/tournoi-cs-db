@@ -112,7 +112,7 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   expect(cfg).toMatchObject({ num_maps: 1, maplist: [`de_${map.toLowerCase().replace(/[^a-z0-9]/g, "")}`] });
   expect(cfg.cvars.matchzy_remote_log_url).toBe(`${baseURL}/api/cs2/evenements`);
   await pa.reload();
-  await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveAttribute("href", `steam://connect/203.0.113.10:${port}`);
+  await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveAttribute("href", `steam://run/730//+connect%20203.0.113.10:${port}`);
   await expect(pa.getByText(`connect 203.0.113.10:${port}`, { exact: true })).toBeVisible();
 
   const sid = async (team: string) => (await sql<{ s: string }>("select pp.steam_id64 s from public.team_members tm join public.profile_private pp on pp.id = tm.profile_id where tm.team_id = $1", [team])).map((x) => x.s);

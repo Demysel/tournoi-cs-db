@@ -72,7 +72,8 @@ export async function AdminServerPanel({ matchId }: { matchId: string }) {
 export async function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
   if (s.status === "finished") return null;
   const addr = `${s.host}:${s.port}`;
-  // Steam n'ouvre pas steam://connect avec un nom d'hôte, seulement avec l'adresse IP (essai réel) : on résout le nom.
+  // Essais réels : Steam n'accepte que l'adresse IP (pas le nom d'hôte), et seul steam://run/730//+connect rejoint aussi
+  // quand CS2 est fermé (steam://connect ne fait alors que lancer le jeu).
   const ip = await lookup(s.host, { family: 4 }).then((r) => r.address, () => s.host);
   return (
     <Glass className="p-6 md:p-8 lg:col-span-2">
@@ -86,7 +87,7 @@ export async function JoinServer({ s, admin }: { s: MatchServer; admin: boolean 
         <>
           <div className="flex flex-wrap items-center gap-4">
             {/* Pas de mot de passe dans le lien : CS2 ne rejoignait pas avec (essai réel) ; MatchZy expulse qui n'est pas inscrit. */}
-            <a href={`steam://connect/${ip}:${s.port}`} className={buttonClass()}>Rejoindre la partie</a>
+            <a href={`steam://run/730//+connect%20${ip}:${s.port}`} className={buttonClass()}>Rejoindre la partie</a>
             <Badge tone={s.status === "live" ? "accent" : "muted"}>{STATUS[s.status]}</Badge>
           </div>
           <p className="mt-4 text-sm text-dim">
