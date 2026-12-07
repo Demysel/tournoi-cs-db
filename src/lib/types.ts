@@ -74,3 +74,12 @@ export type RosterRequest = {
   status: "pending" | "approved" | "rejected" | "cancelled"; decision: string | null; created_at: string;
 };
 export type Announcement = { id: string; tournament_id: string | null; title: string; body: string; link: string | null; created_at: string };
+
+/** Catégories d'e-mails réglables (private.notif_category) ; la discipline part toujours par e-mail. */
+export const NOTIF_CATEGORIES = [
+  { value: "team", label: "Équipe et effectif (invitations, capitanat, inscriptions)" },
+  { value: "match", label: "Rencontres et créneaux (propositions, reports, rappels)" },
+  { value: "result", label: "Résultats et litiges" },
+  { value: "veto", label: "Pick & Ban" },
+  { value: "announcement", label: "Annonces et règlement" },
+];

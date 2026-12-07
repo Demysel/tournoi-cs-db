@@ -63,7 +63,7 @@ describe("inscription et profil", () => {
       .toMatch(/entre 2 et 32/);
     expect(await ko(u.db, "update_my_profile", { p_steam_name: "Bon", p_agency_id: null, p_first_name: "A", p_last_name: "B", p_steam_id64: "123" }))
       .toMatch(/SteamID64/);
-    await ok(u.db, "update_my_profile", { p_steam_name: "Nouveau", p_agency_id: agency, p_first_name: "A", p_last_name: "B", p_steam_id64: "76561198000000001" });
+    await ok(u.db, "update_my_profile", { p_steam_name: "Nouveau", p_agency_id: agency, p_first_name: "A", p_last_name: "B", p_steam_id64: `7656119${String(Math.floor(Math.random() * 1e10)).padStart(10, "0")}` });
     const [p] = await sql<{ steam_name: string }>("select steam_name from public.profiles where id = $1", [u.id]);
     expect(p.steam_name).toBe("Nouveau");
   });

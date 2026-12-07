@@ -78,10 +78,16 @@ _Mis à jour à chaque étape importante._
   - Page publique « Statistiques et Hall of Fame » : champions et finalistes, joueurs les plus titrés, agences les plus
     titrées et les plus représentées ; tableaux par agence, par équipe et par édition, par joueur. Données validées seulement.
   - Tests : 18 unitaires, 55 d'intégration de la base, 10 parcours Playwright.
+- **Addendum 2 — notifications (en production depuis le 7 décembre 2026).**
+  - « Mon espace → Notifications » : historique, non lues, « tout marquer comme lu » (existants) et choix des catégories
+    envoyées par e-mail ; la discipline part toujours par e-mail.
+  - Administration → Notifications : catégories d'e-mails coupées pour tout le site, délai du rappel avant une rencontre.
+  - Rappel automatique avant chaque rencontre programmée ; annonce de la publication du tirage au sort.
+  - Tests : 18 unitaires, 60 d'intégration de la base, 11 parcours Playwright.
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 16 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 17 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
