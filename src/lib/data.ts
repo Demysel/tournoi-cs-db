@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
+import type { Appeal, Decision, DecisionEvent } from "./discipline";
 import type { Agency, Group, Match, Profile, Registration, Round, Rules, Settings, Slot, Standing, Team, Tournament } from "./types";
 
 export type Viewer = {
@@ -196,4 +197,44 @@ export async function getTeamBackstage(teamId: string) {
   const invitations: Invitation[] = (sent.data ?? []).map(({ profiles, ...i }) => ({ ...i, steam_name: (profiles as unknown as { steam_name: string } | null)?.steam_name }));
   const identities = new Map((ids.data ?? []).map((p) => [p.id as string, p as { id: string; first_name: string; last_name: string; steam_id64: string | null }]));
   return { code: (code.data?.code as string | undefined) ?? null, invitations, identities };
+}
+
+/**
+ * Décisions disciplinaires lisibles (RLS : joueur visé, équipe visée, administration) correspondant au filtre
+ * PostgREST `or`, avec recours, historique, noms des joueurs et équipes, et capitaines des équipes visées.
+ */
+export async function getDecisions(or: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("sanctions").select("*").or(or).order("created_at", { ascending: false }).limit(200);
+  const decisions = (data ?? []) as Decision[];
+  const ids = decisions.map((d) => d.id);
+  const [{ data: ap }, { data: ev }] = ids.length
+    ? await Promise.all([
+        supabase.from("sanction_appeals").select("*").in("sanction_id", ids),
+        supabase.from("sanction_events").select("*").in("sanction_id", ids).order("id"),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const appeals = (ap ?? []) as Appeal[], events = (ev ?? []) as DecisionEvent[];
+  const people = [...new Set([...decisions.flatMap((d) => [d.profile_id, d.created_by]), ...appeals.map((a) => a.filed_by), ...events.map((e) => e.actor)]
+    .filter((x): x is string => !!x))];
+  const teamIds = [...new Set(decisions.map((d) => d.team_id).filter((x): x is string => !!x))];
+  const [{ data: pr }, { data: tm }] = await Promise.all([
+    people.length ? supabase.from("profiles").select("id, steam_name").in("id", people) : Promise.resolve({ data: [] }),
+    teamIds.length ? supabase.from("teams").select("id, name, captain_id").in("id", teamIds) : Promise.resolve({ data: [] }),
+  ]);
+  const teams = (tm ?? []) as { id: string; name: string; captain_id: string | null }[];
+  return {
+    decisions,
+    appealOf: new Map(appeals.map((a) => [a.sanction_id, a])),
+    eventsOf: (id: string) => events.filter((e) => e.sanction_id === id),
+    names: new Map([...(pr ?? []).map((p) => [p.id as string, p.steam_name as string] as const), ...teams.map((t) => [t.id, t.name] as const)]),
+    captainOf: (uid: string) => teams.filter((t) => t.captain_id === uid).map((t) => t.id),
+  };
+}
+
+/** Joueurs suspendus parmi ceux donnés (badge « suspendu » de l'effectif, public : jamais le motif). */
+export async function getSuspended(ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const { data } = await (await createClient()).rpc("suspended_players", { p_ids: ids });
+  return new Set((data ?? []) as string[]);
 }

@@ -61,6 +61,16 @@ _Mis à jour à chaque étape importante._
   - Déclaration du résultat : carte du veto proposée, côté de départ obtenu ; écarts signalés sans rien modifier.
   - Tests : 15 unitaires, 45 d'intégration de la base, 7 parcours Playwright.
 
+- **Addendum 2 — discipline (testé, pas encore en production).**
+  - Administration → Discipline : avertissement, sanction sportive (retrait de points ou autre), forfait, disqualification,
+    suspension (date de fin ou jusqu'à levée), exclusion du tournoi ; motif obligatoire, effet immédiat, notification,
+    journal ; modification (statut, points, durée) toujours justifiée ; historique de chaque décision.
+  - Suspension bloquante vérifiée en base : ni rejoindre ni changer d'équipe, ni agir comme capitaine (créneaux, résultats,
+    veto) ; transfert du capitanat possible ; « Suspendu » dans l'effectif, y compris en public.
+  - Mon espace : décisions qui me visent, moi ou mon équipe ; recours motivé (7 jours, joueur visé ou capitaine) ;
+    réponse motivée de l'administration (maintenue, modifiée, annulée), compteur des recours dans le menu.
+  - Tests : 17 unitaires, 51 d'intégration de la base, 8 parcours Playwright.
+
 ## Mise en production
 
 - **Supabase** : projet `tournoi-cs2` créé (région Paris), les 14 migrations appliquées ;

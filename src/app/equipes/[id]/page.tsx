@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Crown } from "lucide-react";
 import { MatchCard } from "@/components/competition";
 import { Badge, Glass, PageHeader, SectionTitle, TeamMark } from "@/components/ui";
-import { getAgencies, getBoard, getRosters, getTeams, getTournament, matchLabel } from "@/lib/data";
+import { getAgencies, getBoard, getRosters, getSuspended, getTeams, getTournament, matchLabel } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -29,6 +29,7 @@ export default async function EquipePage({ params }: PageProps<"/equipes/[id]">)
   const group = standing && board?.groups.find((g) => g.id === standing.group_id);
   const starters = roster.filter((r) => r.role === "starter");
   const subs = roster.filter((r) => r.role === "substitute");
+  const suspended = await getSuspended(roster.map((r) => r.profile_id));
 
   return (
     <>
@@ -54,6 +55,7 @@ export default async function EquipePage({ params }: PageProps<"/equipes/[id]">)
               <div key={p.profile_id} className="flex items-center gap-3 px-5 py-3">
                 <span className="flex-1 truncate font-medium">{p.steam_name}</span>
                 {team.captain_id === p.profile_id && <Badge tone="accent"><Crown className="size-3" /> Capitaine</Badge>}
+                {suspended.has(p.profile_id) && <Badge tone="bad">Suspendu</Badge>}
                 <Badge tone={p.role === "starter" ? "steel" : "muted"}>{p.role === "starter" ? "Titulaire" : "Remplaçant"}</Badge>
               </div>
             ))}

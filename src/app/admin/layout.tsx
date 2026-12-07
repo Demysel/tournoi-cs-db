@@ -7,9 +7,10 @@ export const metadata = { title: { default: "Administration", template: "%s · A
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await requireAdmin();
   const supabase = await createClient();
-  const [{ count: disputes }, { count: regs }] = await Promise.all([
+  const [{ count: disputes }, { count: regs }, { count: appeals }] = await Promise.all([
     supabase.from("match_disputes").select("id", { count: "exact", head: true }).eq("status", "open"),
     supabase.from("tournament_registrations").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("sanction_appeals").select("id", { count: "exact", head: true }).is("answered_at", null),
   ]);
   return (
     <>
@@ -25,6 +26,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/matchs", label: "Matchs" },
         { href: "/admin/cartes", label: "Cartes et veto" },
         { href: "/admin/litiges", label: "Litiges", badge: disputes ?? 0 },
+        { href: "/admin/discipline", label: "Discipline", badge: appeals ?? 0 },
         { href: "/admin/reglement", label: "Règlement" },
         { href: "/admin/notifications", label: "Notifications" },
         { href: "/admin/journal", label: "Journal" },

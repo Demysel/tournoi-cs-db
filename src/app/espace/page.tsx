@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BellRing, Shield, Users } from "lucide-react";
 import { MatchCard } from "@/components/competition";
+import { DecisionCard } from "@/components/discipline";
 import { RpcButton } from "@/components/rpc";
-import { Badge, Empty, Glass, LinkButton, PageHeader, TeamMark } from "@/components/ui";
-import { getBoard, getMyInvitations, getRosters, getTeams, getTournament, matchLabel, requireViewer } from "@/lib/data";
+import { Badge, Empty, Glass, LinkButton, Notice, PageHeader, TeamMark } from "@/components/ui";
+import { getBoard, getDecisions, getMyInvitations, getRosters, getTeams, getTournament, matchLabel, requireViewer } from "@/lib/data";
+import { canAppeal, decisionStatus } from "@/lib/discipline";
 import { TOURNAMENT_STATUS, formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { Notification, Proposal, Result } from "@/lib/types";
@@ -14,10 +16,15 @@ export const metadata: Metadata = { title: "Mon espace" };
 export default async function EspacePage() {
   const v = await requireViewer();
   const supabase = await createClient();
-  const [teams, rosters, current, invitations, { data: notifs }] = await Promise.all([
+  const [teams, rosters, current, invitations, { data: notifs }, { data: memberships }] = await Promise.all([
     getTeams(), getRosters(), getTournament(), getMyInvitations(v.userId),
     supabase.from("notifications").select("*").eq("user_id", v.userId).is("read_at", null).order("created_at", { ascending: false }).limit(5),
+    supabase.from("team_members").select("team_id").eq("profile_id", v.userId),
   ]);
+  // Décisions qui me visent, moi ou l'une de mes équipes (toutes éditions) ; un administrateur ne voit ici que les siennes.
+  const myTeams = (memberships ?? []).map((x) => x.team_id as string);
+  const dec = await getDecisions(`profile_id.eq.${v.userId}${myTeams.length ? `,team_id.in.(${myTeams.join(",")})` : ""}`);
+  const suspension = dec.decisions.find((d) => d.kind === "suspension" && d.profile_id === v.userId && decisionStatus(d).label.startsWith("En vigueur"));
   const team = v.teamId ? teams.get(v.teamId) : null;
   const board = current ? await getBoard(current.tournament.id) : null;
   const mine = (board?.matches ?? []).filter((m) => !m.is_bye && team && (m.team_a_id === team.id || m.team_b_id === team.id));
@@ -44,6 +51,16 @@ export default async function EspacePage() {
       <PageHeader eyebrow="Mon espace" title={`Salut ${v.profile.steam_name}`}>
         {v.isAdmin && <Link href="/admin" className="inline-flex items-center gap-1.5 text-charge"><Shield className="size-4" /> Accéder à l&apos;administration</Link>}
       </PageHeader>
+
+      {suspension && (
+        <div className="mb-6">
+          <Notice tone="bad">
+            <strong>Vous êtes suspendu {suspension.ends_at ? `jusqu'au ${formatDateTime(suspension.ends_at)}` : "jusqu'à levée par l'administration"}</strong> :
+            vous ne pouvez ni rejoindre ni changer d&apos;équipe, ni agir comme capitaine (créneaux, résultats, veto). Vous pouvez transférer le capitanat.{" "}
+            <a href="#discipline" className="underline">Voir la décision</a>
+          </Notice>
+        </div>
+      )}
 
       {invitations.length > 0 && (
         <Glass className="mb-6 p-6">
@@ -106,6 +123,20 @@ export default async function EspacePage() {
             <section>
               <h2 className="display mb-4 text-3xl">Mes matchs</h2>
               <div className="grid gap-3 sm:grid-cols-2">{open.map((m) => <MatchCard key={m.id} m={m} teams={teams} label={matchLabel(m, board)} />)}</div>
+            </section>
+          )}
+
+          {dec.decisions.length > 0 && (
+            <section id="discipline" className="grid scroll-mt-24 gap-4">
+              <h2 className="display text-3xl">Décisions disciplinaires</h2>
+              {dec.decisions.map((d) => {
+                const m = d.match_id && board?.matches.find((x) => x.id === d.match_id);
+                return (
+                  <DecisionCard key={d.id} d={d} appeal={dec.appealOf.get(d.id)} events={dec.eventsOf(d.id)} names={dec.names} mode="player"
+                    match={m ? { id: m.id, label: matchLabel(m, board!) } : d.match_id ? { id: d.match_id, label: "voir le match" } : null}
+                    appealable={canAppeal(d, dec.appealOf.get(d.id), v.userId, dec.captainOf(v.userId))} />
+                );
+              })}
             </section>
           )}
         </div>

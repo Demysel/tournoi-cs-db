@@ -4,7 +4,7 @@ import { Crown, LogOut, UserMinus } from "lucide-react";
 import { CopyCode, InviteSearch, LogoUpload, RegisterTeam } from "@/components/espace";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader, TeamMark } from "@/components/ui";
-import { getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
+import { getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getSuspended, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
 import { formatDateTime, isPast } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { RosterRequest } from "@/lib/types";
@@ -62,7 +62,7 @@ export default async function MonEquipePage() {
 
   const team = teams.get(v.teamId)!;
   const roster = rosters.get(team.id) ?? [];
-  const back = await getTeamBackstage(team.id);
+  const [back, suspended] = await Promise.all([getTeamBackstage(team.id), getSuspended(roster.map((r) => r.profile_id))]);
   const board = current ? await getBoard(current.tournament.id) : null;
   const reg = board?.registrations.find((r) => r.team_id === team.id && r.status !== "withdrawn");
   const rules = current ? await getPublishedRules(current.tournament.id) : null;
@@ -114,6 +114,7 @@ export default async function MonEquipePage() {
                       <p className="flex items-center gap-2 font-medium">{p.steam_name}{isCap && <Crown className="size-4 text-charge" aria-label="Capitaine" />}{p.profile_id === v.userId && <span className="text-xs text-dim">(vous)</span>}</p>
                       <p className="text-sm text-dim">{id ? `${id.first_name} ${id.last_name}` : ""}{id?.steam_id64 ? ` · ${id.steam_id64}` : ""}</p>
                     </div>
+                    {suspended.has(p.profile_id) && <Badge tone="bad">Suspendu</Badge>}
                     <Badge tone={p.role === "starter" ? "steel" : "muted"}>{p.role === "starter" ? "Titulaire" : "Remplaçant"}</Badge>
                     {captain && (
                       <span className="flex flex-wrap gap-1">

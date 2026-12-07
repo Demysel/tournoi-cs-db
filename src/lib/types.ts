@@ -69,10 +69,6 @@ export type Notification = { id: string; kind: string; title: string; body: stri
 export type RuleSection = { key?: string; title: string; body: string };
 export type Rules = { id: string; tournament_id: string; version: number; status: "draft" | "published"; sections: RuleSection[]; published_at: string | null; updated_at: string; change_note: string | null };
 export type MatchMessage = { id: string; match_id: string; author_id: string | null; team_id: string | null; body: string; is_code: boolean; created_at: string };
-export type Sanction = {
-  id: string; tournament_id: string; team_id: string | null; profile_id: string | null; match_id: string | null;
-  kind: "warning" | "points" | "other"; points: number; reason: string; created_at: string;
-};
 export type RosterRequest = {
   id: string; team_id: string; profile_id: string; action: "add" | "remove" | "starter" | "substitute"; reason: string;
   status: "pending" | "approved" | "rejected" | "cancelled"; decision: string | null; created_at: string;
