@@ -192,7 +192,8 @@ passe), puis renvoie le score de chaque carte, les statistiques des joueurs et l
    cartes sur le serveur (proposé : `de_` + nom ; à corriger pour une carte qui ne suit pas cette règle).
 3. **Pour chaque match** (veto terminé) : *Matchs → Gérer → Serveur de jeu → Attribuer le serveur*, puis copier la
    commande `matchzy_loadmatch_url …` affichée et la coller dans la console du serveur (RCON). Les deux équipes voient
-   alors « Rejoindre la partie » sur la page du match ; les administrateurs ayant un SteamID entrent en spectateurs et
+   alors sur la page du match la commande `connect …; password …` à copier dans la console de CS2 (le lien `steam://`
+   lance CS2 sans rejoindre le serveur : retiré) ; les administrateurs ayant un SteamID entrent en spectateurs et
    voient l'adresse CSTV. Les joueurs tapent `.ready` ; pauses `.pause` / `.tech` (réglages MatchZy).
 4. **À la fin**, le résultat est enregistré comme une décision confirmée (corrigeable dans *Matchs*), les statistiques
    s'affichent sur la page du match. Rien n'est appliqué si le match est en litige ou déjà terminé : l'administration est

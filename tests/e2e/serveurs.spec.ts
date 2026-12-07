@@ -62,13 +62,12 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   const [, url, token] = /^matchzy_loadmatch_url "([^"]+)" "Authorization" "Bearer ([0-9a-f]{64})"$/.exec(load)!;
   expect(url).toMatch(new RegExp(`^${baseURL}/api/cs2/matchs/\\d+$`));
 
-  // 2. Capitaine : bouton « Rejoindre la partie » (steam://) et commande de console.
+  // 2. Capitaine : commande de console à copier (pas de lien steam:// : il ne rejoint pas le serveur sous CS2).
   const capA = caps.get(m.team_a_id)!;
   const pa = await as(browser, capA.email);
   await pa.goto(`/matchs/${m.id}`);
-  const join = pa.getByRole("link", { name: "Rejoindre la partie" });
-  await expect(join).toHaveAttribute("href", new RegExp(`^steam://connect/203\\.0\\.113\\.10:${port}/[0-9a-f]{10}$`));
-  await expect(pa.getByText(`connect 203.0.113.10:${port}; password`)).toBeVisible();
+  await expect(pa.locator("code", { hasText: new RegExp(`^connect 203\\.0\\.113\\.10:${port}; password [0-9a-f]{10}$`) })).toBeVisible();
+  await expect(pa.getByRole("button", { name: "Copier la commande" })).toBeVisible();
   await expect(pa.getByText("CSTV")).toHaveCount(0); // réservé à l'administration
   await expect(pa.getByText("matchzy_loadmatch_url")).toHaveCount(0);
 
@@ -97,5 +96,5 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(visitor.getByRole("table").getByRole("row")).toHaveCount(1 + 10);
   await pa.reload();
   await expect(pa.getByText("transmis par le serveur de jeu")).toBeVisible();
-  await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveCount(0);
+  await expect(pa.getByRole("button", { name: "Copier la commande" })).toHaveCount(0);
 });

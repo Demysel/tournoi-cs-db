@@ -106,7 +106,8 @@ _Mis à jour à chaque étape importante._
   - Administration → Phase de jeu → Serveurs : déclaration (adresse, port, CSTV), nom des cartes sur le serveur.
   - Matchs → Gérer : attribution d'un serveur (veto terminé), commande de chargement à coller dans la console, état,
     scores reçus, erreurs, libération.
-  - Page du match : « Rejoindre la partie » (`steam://`) et commande de console pour les deux équipes ; CSTV pour
+  - Page du match : commande de console à copier (`connect …; password …`) pour les deux équipes (lien `steam://`
+    essayé sur le vrai serveur : CS2 s'ouvre sans rejoindre, retiré) ; CSTV pour
     l'administration ; statistiques des joueurs par carte, publiques une fois le match terminé.
   - API pour le serveur : `GET /api/cs2/matchs/<n>` (configuration) et `POST /api/cs2/evenements` (événements),
     jeton par match vérifié par la base. Format vérifié sur la documentation officielle de MatchZy, pas encore sur un

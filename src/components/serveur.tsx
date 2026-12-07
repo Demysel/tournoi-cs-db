@@ -1,6 +1,7 @@
 // Serveur de jeu CS2 (MatchZy) d'un match : gestion (administration), accès (équipes), statistiques des joueurs.
 import { RpcButton, RpcForm } from "@/components/rpc";
-import { Badge, Glass, Notice, buttonClass } from "@/components/ui";
+import { CopyCode } from "@/components/espace";
+import { Badge, Glass, Notice } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 
 export type MatchServer = {
@@ -68,13 +69,13 @@ export function JoinServer({ s, admin }: { s: MatchServer; admin: boolean }) {
         Le score et les statistiques remontent seuls à la fin. Tapez <code>.ready</code> dans le chat une fois toute l&apos;équipe connectée.
         {admin && " Les administrateurs ayant un SteamID entrent en spectateurs."}
       </p>
+      {/* Pas de lien steam:// : essayé sur CS2, il lance le jeu sans rejoindre le serveur. */}
+      <p className="mb-3 text-sm text-dim">Pour rejoindre : dans CS2, ouvrez la console (touche ²) et collez cette commande.</p>
       <div className="flex flex-wrap items-center gap-4">
-        <a href={`steam://connect/${addr}/${s.password}`} className={buttonClass()}>Rejoindre la partie</a>
+        <code className="select-all break-all text-ink">connect {addr}; password {s.password}</code>
+        <CopyCode code={`connect ${addr}; password ${s.password}`} label="Copier la commande" />
         <Badge tone={s.status === "live" ? "accent" : "muted"}>{STATUS[s.status]}</Badge>
       </div>
-      <p className="mt-4 text-sm text-dim">
-        Ou dans la console de CS2 : <code className="select-all text-ink">connect {addr}; password {s.password}</code>
-      </p>
       {admin && s.tv_port && (
         <p className="mt-2 text-sm text-dim">CSTV (retransmission, avec délai) : <code className="select-all text-ink">connect {s.host}:{s.tv_port}</code></p>
       )}

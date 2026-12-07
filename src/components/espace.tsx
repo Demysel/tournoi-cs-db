@@ -10,12 +10,16 @@ import { formatDateTime } from "@/lib/format";
 import { Feedback, useRpc, friendly } from "./rpc";
 import { Button, Input, Notice, cx } from "./ui";
 
-export function CopyCode({ code }: { code: string }) {
+export function CopyCode({ code, label }: { code: string; label?: string }) {
   const [copied, setCopied] = useState(false);
+  const copy = async () => { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  if (label) {
+    return <Button type="button" onClick={copy}>{copied ? <Check className="size-4" /> : <Copy className="size-4" />}{copied ? "Copiée" : label}</Button>;
+  }
   return (
     <button
       type="button"
-      onClick={async () => { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+      onClick={copy}
       className="tabular inline-flex items-center gap-2 rounded-xl bg-black/30 px-4 py-2.5 text-lg tracking-[0.25em] ring-1 ring-white/10 hover:ring-charge/50"
       aria-label={`Copier le code ${code}`}
     >
