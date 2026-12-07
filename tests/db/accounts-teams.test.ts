@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { anon, closeSql, ko, makeAgency, makeTeam, makeUser, ok, sql, uid, type User } from "./helpers";
+import { anon, closeSql, ko, makeAgency, makeOpenTournament, makeTeam, makeUser, ok, sql, uid, type User } from "./helpers";
 
 let admin: User;
 let agency: string;
@@ -7,6 +7,7 @@ let agency: string;
 beforeAll(async () => {
   admin = await makeUser({ admin: true });
   agency = await makeAgency(admin);
+  await makeOpenTournament(admin); // édition courante : celle des équipes créées sans édition précisée
 });
 afterAll(closeSql);
 
@@ -81,11 +82,27 @@ describe("inscription et profil", () => {
     expect(await ko(admin.db, "admin_set_player_active", { p_profile: admin.id, p_active: false })).toMatch(/propre compte/);
   });
 
-  it("garde toujours au moins un administrateur", async () => {
-    const solo = await makeUser({ admin: true });
-    // d'autres admins existent (tests) : retirer celui-ci fonctionne
-    await ok(solo.db, "admin_set_role", { p_profile: solo.id, p_role: "player" });
-    expect(await ok<boolean>(solo.db, "is_admin")).toBe(false);
+  it("seul le super-administrateur nomme ou retire les administrateurs", async () => {
+    const boss = await makeUser({ superadmin: true });
+    const u = await makeUser();
+    expect(await ko(admin.db, "admin_set_role", { p_profile: u.id, p_role: "admin" })).toMatch(/super-administrateur/);
+    await ok(boss.db, "admin_set_role", { p_profile: u.id, p_role: "admin" });
+    expect(await ok<boolean>(u.db, "is_admin")).toBe(true);
+    expect(await ko(u.db, "admin_set_player_active", { p_profile: boss.id, p_active: false })).toMatch(/super-administrateur/);
+    expect(await ko(boss.db, "admin_set_role", { p_profile: u.id, p_role: "superadmin" })).toMatch(/uniquement dans la base/);
+    await ok(boss.db, "admin_set_role", { p_profile: u.id, p_role: "player" });
+    expect(await ok<boolean>(u.db, "is_admin")).toBe(false);
+    const log = await sql<{ before: unknown; after: unknown }>(
+      "select before, after from public.audit_logs where action = 'player.role' and entity_id = $1 order by created_at", [u.id]);
+    expect(log.map((l) => [l.before, l.after])).toEqual([["player", "admin"], ["admin", "player"]]);
+  });
+
+  it("session d'administration limitée à 12 h", async () => {
+    const a = await makeUser({ admin: true });
+    expect(await ok<boolean>(a.db, "is_admin")).toBe(true);
+    await sql("update auth.sessions set created_at = now() - interval '13 hours' where user_id = $1", [a.id]);
+    expect(await ok<boolean>(a.db, "is_admin")).toBe(false);
+    expect(await ko(a.db, "admin_upsert_agency", { p_id: null, p_name: `X ${uid()}`, p_city: "" })).toMatch(/12 h/);
   });
 });
 

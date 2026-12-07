@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  anon, bo1, closeSql, ko, makeAgency, makeOpenTournament, makeTeam, makeUser, matchesOf, ok, publishedRules,
-  registerTeams, sql, uid, type User,
+  anon, bo1, closeSql, drawAndLaunch, ko, makeAgency, makeOpenTournament, makeTeam, makeUser, maps, matchesOf, ok,
+  publishedRules, registerTeams, sql, uid, type User,
 } from "./helpers";
 
 let admin: User;
@@ -18,12 +18,13 @@ const future = (days: number, hour = 20) => {
   return `${d.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:30`;
 };
 
-async function closeAndGroups(t: string, groups: string[][]) {
+const closeAndGroups = (t: string, groups: string[][]) => drawAndLaunch(admin, t, groups);
+
+/** Arbre direct (sans poules) puis lancement. */
+async function bracketAndLaunch(t: string, seeds: string[]) {
   await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
-  await ok(admin.db, "admin_create_groups", {
-    p_tournament: t,
-    p_groups: groups.map((teams, i) => ({ name: `Poule ${"ABCD"[i]}`, teams })),
-  });
+  await ok(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: seeds });
+  await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "in_progress" });
 }
 
 /** Joue un match : déclaration par le capitaine A, confirmation par B. */
@@ -38,7 +39,7 @@ describe("inscriptions", () => {
   it("exige un règlement publié, des inscriptions ouvertes et un effectif complet", async () => {
     const t = await ok<string>(admin.db, "admin_create_tournament", { p_name: `Tournoi ${uid()}`, p_slug: `t-${uid()}` });
     expect(await ko(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_open" })).toMatch(/Publiez/);
-    const { teamId, captain, players } = await makeTeam(agency);
+    const { teamId, captain, players } = await makeTeam(agency, 0, t);
     expect(await ko(captain.db, "register_team", { p_tournament: t, p_team: teamId, p_rules_id: null })).toMatch(/pas ouvertes/);
     await ok(admin.db, "admin_publish_rules", { p_tournament: t });
     await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_open" });
@@ -64,7 +65,7 @@ describe("inscriptions", () => {
   it("applique le nombre maximal d'équipes et fige la composition après la clôture", async () => {
     const t = await makeOpenTournament(admin, { max_teams: 2 });
     const [first] = await registerTeams(admin, t, agency, 2);
-    const second = await makeTeam(agency);
+    const second = await makeTeam(agency, 0, t);
     const rules = await publishedRules(second.captain.db, t);
     expect(await ko(second.captain.db, "register_team", { p_tournament: t, p_team: second.teamId, p_rules_id: rules })).toMatch(/nombre maximal/);
     await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
@@ -76,23 +77,22 @@ describe("inscriptions", () => {
     expect(await ko(first.captain.db, "withdraw_registration", { p_tournament: t, p_team: first.teamId })).toMatch(/contactez/);
   });
 
-  it("exige au moins 2 équipes pour générer les poules", async () => {
+  it("exige au moins 2 équipes pour le tirage au sort", async () => {
     const t = await makeOpenTournament(admin);
-    const [only] = await registerTeams(admin, t, agency, 1);
-    await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
-    expect(await ko(admin.db, "admin_create_groups", { p_tournament: t, p_groups: [{ name: "A", teams: [only.teamId] }] }))
-      .toMatch(/au moins 2 équipes/);
+    await registerTeams(admin, t, agency, 1);
+    await ok(admin.db, "admin_close_registrations", { p_tournament: t });
+    expect(await ko(admin.db, "admin_run_draw", { p_tournament: t })).toMatch(/au moins 2 équipes/);
   });
 });
 
 describe("poules et classement", () => {
-  it("refuse les poules avant la clôture et si une équipe manque", async () => {
+  it("refuse le tirage avant la clôture et une poule où une équipe manque", async () => {
     const t = await makeOpenTournament(admin);
     const teams = await registerTeams(admin, t, agency, 3);
-    expect(await ko(admin.db, "admin_create_groups", { p_tournament: t, p_groups: [{ name: "A", teams: teams.map((x) => x.teamId) }] }))
-      .toMatch(/Clôturez/);
-    await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
-    expect(await ko(admin.db, "admin_create_groups", { p_tournament: t, p_groups: [{ name: "A", teams: [teams[0].teamId, teams[1].teamId] }] }))
+    expect(await ko(admin.db, "admin_run_draw", { p_tournament: t })).toMatch(/Clôturez/);
+    await ok(admin.db, "admin_close_registrations", { p_tournament: t });
+    await ok(admin.db, "admin_run_draw", { p_tournament: t });
+    expect(await ko(admin.db, "admin_edit_draw", { p_tournament: t, p_groups: [{ name: "A", teams: [teams[0].teamId, teams[1].teamId] }] }))
       .toMatch(/exactement une poule/);
   });
 
@@ -134,7 +134,7 @@ describe("poules et classement", () => {
     const st = await sql<{ team_id: string; points: number; rank: number; round_diff: number; h2h_points: number; played: number }>(
       "select * from public.standings where tournament_id = $1 order by rank", [t]);
     expect(st.map((s) => s.team_id)).toEqual([A, B, C, D]); // diff : A +13, B +8, C +5
-    expect(st.slice(0, 3).every((s) => s.points === 6 && s.h2h_points === 3)).toBe(true);
+    expect(st.slice(0, 3).every((s) => s.points === 6 && s.h2h_points === 1)).toBe(true); // 1 victoire chacun entre eux
     expect(st[3]).toMatchObject({ points: 0, played: 3 });
   });
 
@@ -247,13 +247,14 @@ describe("résultats, contestations et litiges", () => {
 
     expect(await ko(player.db, "declare_result", { p_match: m.id, p_maps: [] })).toMatch(/capitaine/);
     expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 5 }] })).toMatch(/incomplète/);
-    expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 13 }] })).toMatch(/Égalité/);
+    expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 13 }] })).toMatch(/carte nulle se rejoue/);
+    expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 5 }, { a: 13, b: 7 }] })).toMatch(/carte jouée/);
     expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 5 }, { a: 13, b: 7 }, { a: 2, b: 13 }] })).toMatch(/Trop de cartes/);
 
     const r1 = await ok<string>(capA.db, "declare_result", { p_match: m.id, p_maps: [{ map: "Nuke", a: 13, b: 5 }, { map: "Inferno", a: 13, b: 7 }] });
     expect(await ko(capB.db, "declare_result", { p_match: m.id, p_maps: [{ a: 5, b: 13 }, { a: 5, b: 13 }] })).toMatch(/confirmez-le ou contestez-le/);
     // Le déclarant corrige sa saisie
-    const r2 = await ok<string>(capA.db, "declare_result", { p_match: m.id, p_maps: [{ a: 13, b: 5 }, { a: 10, b: 13 }, { a: 16, b: 14 }] });
+    const r2 = await ok<string>(capA.db, "declare_result", { p_match: m.id, p_maps: maps([13, 5], [10, 13], [16, 14]) });
     expect(await ko(capB.db, "respond_result", { p_result: r1, p_confirm: true })).toMatch(/déjà été traité/);
     expect(await ko(capA.db, "respond_result", { p_result: r2, p_confirm: true })).toMatch(/capitaine adverse/);
     // Classement inchangé tant que non confirmé
@@ -364,14 +365,14 @@ describe("phase finale", () => {
     const quarters = ms.filter((m) => !m.is_bye && m.team_a_id && m.team_b_id);
     expect(quarters).toHaveLength(2); // 3v6 et 4v5
 
-    for (const q of quarters) await play(q, captains, [{ a: 13, b: 2 }, { a: 13, b: 4 }]);
+    for (const q of quarters) await play(q, captains, maps([13, 2], [13, 4]));
     ms = await matchesOf(t, "playoffs");
     const semis = ms.filter((m) => !m.is_bye && m.status === "to_schedule" && m.team_a_id && m.team_b_id);
     expect(semis).toHaveLength(2);
     // Seed 1 affronte le vainqueur de 4v5 (= 4)
     expect(semis.some((s) => [s.team_a_id, s.team_b_id].sort().join() === [ids[0], ids[3]].sort().join())).toBe(true);
 
-    for (const s of semis) await play(s, captains, [{ a: 13, b: 10 }, { a: 13, b: 11 }]);
+    for (const s of semis) await play(s, captains, maps([13, 10], [13, 11]));
     const slots = await sql<{ match_id: string; is_third_place: boolean; next_slot_id: string | null }>(
       "select match_id, is_third_place, next_slot_id from public.bracket_slots where tournament_id = $1", [t]);
     const finalId = slots.find((s) => !s.is_third_place && !s.next_slot_id)!.match_id;
@@ -382,11 +383,11 @@ describe("phase finale", () => {
     expect([final.team_a_id, final.team_b_id].sort()).toEqual(semis.map((s) => s.team_a_id).sort());
     expect([third.team_a_id, third.team_b_id].sort()).toEqual(semis.map((s) => s.team_b_id).sort());
 
-    await play(final, captains, [{ a: 13, b: 3 }, { a: 13, b: 3 }]);
+    await play(final, captains, maps([13, 3], [13, 3]));
     let [tr] = await sql<{ status: string; champion_team_id: string }>("select * from public.tournaments where id = $1", [t]);
     expect(tr.champion_team_id).toBe(final.team_a_id);
     expect(tr.status).toBe("in_progress"); // petite finale à jouer
-    await play(third, captains, [{ a: 3, b: 13 }, { a: 3, b: 13 }]);
+    await play(third, captains, maps([3, 13], [3, 13]));
     [tr] = await sql("select * from public.tournaments where id = $1", [t]);
     expect(tr.status).toBe("finished");
   });
@@ -395,8 +396,7 @@ describe("phase finale", () => {
     const t = await makeOpenTournament(admin, { playoff_format: "bo1", final_format: "bo1", third_place_match: false });
     const teams = await registerTeams(admin, t, agency, 4);
     const ids = teams.map((x) => x.teamId);
-    await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "registration_closed" });
-    await ok(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: ids });
+    await bracketAndLaunch(t, ids);
     const captains = new Map(teams.map((x) => [x.teamId, x.captain]));
     let ms = await matchesOf(t, "playoffs");
     const semis = ms.filter((m) => m.team_a_id && m.team_b_id);
@@ -410,7 +410,8 @@ describe("phase finale", () => {
     ms = await matchesOf(t, "playoffs");
     const f2 = ms.find((m) => m.id === final.id)!;
     await play(f2, captains, bo1(13, 1));
-    expect(await ko(admin.db, "admin_set_result", { p_match: semis[0].id, p_maps: bo1(13, 7) })).toMatch(/déjà commencé/);
+    expect(await ko(admin.db, "admin_set_result", { p_match: semis[0].id, p_maps: bo1(13, 7) })).toMatch(/Justifiez/);
+    expect(await ko(admin.db, "admin_set_result", { p_match: semis[0].id, p_maps: bo1(13, 7), p_note: "Erreur" })).toMatch(/déjà commencé/);
     const [tr] = await sql<{ status: string }>("select status from public.tournaments where id = $1", [t]);
     expect(tr.status).toBe("finished");
   });

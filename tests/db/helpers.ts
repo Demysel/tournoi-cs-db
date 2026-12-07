@@ -30,18 +30,26 @@ export async function closeSql() {
 export type User = { id: string; email: string; steam: string; db: SupabaseClient };
 
 /** Crée un compte confirmé (comme après le clic sur le lien e-mail) et le connecte. */
-export async function makeUser(opts: { steam?: string; agencyId?: string; admin?: boolean; email?: string } = {}): Promise<User> {
+export async function makeUser(
+  opts: { steam?: string; agencyId?: string; admin?: boolean; superadmin?: boolean; email?: string } = {},
+): Promise<User> {
   const tag = uid();
+  const sid = `7656119${String(Math.floor(Math.random() * 1e10)).padStart(10, "0")}`; // fictif
   const email = opts.email ?? `joueur-${tag}@example.test`;
   const steam = opts.steam ?? `Joueur_${tag}`;
   const { data, error } = await service.auth.admin.createUser({
     email,
     password: "MotDePasse-123",
     email_confirm: true,
-    user_metadata: { first_name: "Prénom", last_name: `Nom${tag}`, steam_name: steam, agency_id: opts.agencyId ?? null },
+    user_metadata: {
+      first_name: "Prénom", last_name: `Nom${tag}`, steam_name: steam, agency_id: opts.agencyId ?? null,
+      steam_id64: sid, steam_profile_url: `https://steamcommunity.com/profiles/${sid}`,
+    },
   });
   if (error) throw error;
-  if (opts.admin) await sql("update public.profiles set role = 'admin' where id = $1", [data.user!.id]);
+  if (opts.admin || opts.superadmin) {
+    await sql("update public.profiles set role = $2 where id = $1", [data.user!.id, opts.superadmin ? "superadmin" : "admin"]);
+  }
   const db = anon();
   const { error: e2 } = await db.auth.signInWithPassword({ email, password: "MotDePasse-123" });
   if (e2) throw e2;
@@ -66,10 +74,12 @@ export async function makeAgency(admin: User, name = `Agence ${uid()}`) {
   return ok<string>(admin.db, "admin_upsert_agency", { p_id: null, p_name: name, p_city: "Ville" });
 }
 
-/** Équipe complète : capitaine + 4 titulaires (+ remplaçants). */
-export async function makeTeam(agencyId: string, subs = 0) {
+/** Équipe complète : capitaine + 4 titulaires (+ remplaçants), dans l'édition donnée (sinon l'édition courante). */
+export async function makeTeam(agencyId: string, subs = 0, tournamentId?: string) {
   const captain = await makeUser({ agencyId });
-  const teamId = await ok<string>(captain.db, "create_team", { p_name: `Team ${uid()}`, p_tag: null, p_agency_id: agencyId });
+  const teamId = await ok<string>(captain.db, "create_team", {
+    p_name: `Team ${uid()}`, p_tag: null, p_agency_id: agencyId, p_tournament: tournamentId ?? null,
+  });
   const { data: code } = await captain.db.from("team_invite_codes").select("code").eq("team_id", teamId).single();
   const players: User[] = [];
   for (let i = 0; i < 4 + subs; i++) {
@@ -100,7 +110,7 @@ export async function registerTeams(admin: User, tournamentId: string, agencyId:
   const rules = await publishedRules(admin.db, tournamentId);
   const teams = [];
   for (let i = 0; i < n; i++) {
-    const team = await makeTeam(agencyId);
+    const team = await makeTeam(agencyId, 0, tournamentId);
     const reg = await ok<string>(team.captain.db, "register_team", { p_tournament: tournamentId, p_team: team.teamId, p_rules_id: rules });
     await ok(admin.db, "admin_decide_registration", { p_registration: reg, p_approve: true });
     teams.push(team);
@@ -116,3 +126,18 @@ export async function matchesOf(tournamentId: string, phase?: string) {
 }
 
 export const bo1 = (a: number, b: number) => [{ map: "Mirage", a, b }];
+/** Série de cartes : maps([13, 5], [13, 7]). */
+export const maps = (...s: [number, number][]) => s.map(([a, b], i) => ({ map: ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis"][i], a, b }));
+
+/** Clôture, tirage au sort (remplacé par les poules données si fournies), validation, lancement. */
+export async function drawAndLaunch(admin: User, t: string, groups?: string[][]) {
+  await ok(admin.db, "admin_close_registrations", { p_tournament: t });
+  await ok(admin.db, "admin_run_draw", { p_tournament: t });
+  if (groups) {
+    await ok(admin.db, "admin_edit_draw", {
+      p_tournament: t, p_groups: groups.map((teams, i) => ({ name: `Poule ${"ABCD"[i]}`, teams })),
+    });
+  }
+  await ok(admin.db, "admin_validate_draw", { p_tournament: t });
+  await ok(admin.db, "admin_set_tournament_status", { p_tournament: t, p_status: "in_progress" });
+}
