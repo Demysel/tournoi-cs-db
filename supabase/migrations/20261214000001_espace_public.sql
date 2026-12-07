@@ -6,10 +6,6 @@
 -- public.public_matches() et public.public_registrations(), qui masquent ces champs.
 -- =============================================================================
 
-drop policy matches_public_read on public.matches;
-create policy matches_read on public.matches for select to authenticated
-  using (public.is_admin() or private.is_match_participant(id));
-
 -- Litige présenté comme un résultat en attente de validation, hors administration et équipes du match.
 create function public.public_matches() returns setof public.matches
 language sql stable security definer set search_path = '' as $$
@@ -19,10 +15,6 @@ language sql stable security definer set search_path = '' as $$
     else m end
   from public.matches m;
 $$;
-
-drop policy tournament_registrations_public_read on public.tournament_registrations;
-create policy tournament_registrations_read on public.tournament_registrations for select to authenticated
-  using (public.is_admin() or private.is_team_member(team_id));
 
 -- Public : inscriptions validées ou en attente, sans note ni auteurs ; refus et retraits restent internes.
 create function public.public_registrations() returns setof public.tournament_registrations
