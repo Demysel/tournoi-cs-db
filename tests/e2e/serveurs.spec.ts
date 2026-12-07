@@ -55,7 +55,7 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(adm.getByText(`Serveur ${tag}`, { exact: true })).toBeVisible();
 
   await adm.goto(`/admin/matchs?match=${m.id}`);
-  await adm.getByLabel("Serveur", { exact: true }).selectOption({ label: `Serveur ${tag} (203.0.113.10:${port})` });
+  await adm.getByRole("combobox", { name: /^Serveur Le veto/ }).selectOption({ label: `Serveur ${tag} (203.0.113.10:${port})` });
   await adm.getByRole("button", { name: "Attribuer le serveur" }).click();
   await expect(adm.getByText("Serveur attribué : collez la commande dans sa console.")).toBeVisible();
   const load = await adm.locator("code", { hasText: "matchzy_loadmatch_url" }).innerText();
