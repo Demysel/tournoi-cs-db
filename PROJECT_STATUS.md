@@ -61,7 +61,7 @@ _Mis à jour à chaque étape importante._
   - Déclaration du résultat : carte du veto proposée, côté de départ obtenu ; écarts signalés sans rien modifier.
   - Tests : 15 unitaires, 45 d'intégration de la base, 7 parcours Playwright.
 
-- **Addendum 2 — discipline (testé, pas encore en production).**
+- **Addendum 2 — discipline (en production depuis le 7 décembre 2026).**
   - Administration → Discipline : avertissement, sanction sportive (retrait de points ou autre), forfait, disqualification,
     suspension (date de fin ou jusqu'à levée), exclusion du tournoi ; motif obligatoire, effet immédiat, notification,
     journal ; modification (statut, points, durée) toujours justifiée ; historique de chaque décision.
@@ -73,7 +73,7 @@ _Mis à jour à chaque étape importante._
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 14 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 15 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
