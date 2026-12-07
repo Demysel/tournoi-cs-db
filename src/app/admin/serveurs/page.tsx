@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { RpcButton, RpcForm } from "@/components/rpc";
-import { Badge, Glass, PageHeader } from "@/components/ui";
+import { Badge, Glass, Notice, PageHeader } from "@/components/ui";
+import { getViewer } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Serveurs" };
@@ -12,11 +13,14 @@ const defaultServerName = (name: string) => `de_${name.toLowerCase().replace(/[^
 /** Serveurs CS2 (plugin MatchZy) déclarés par l'organisation et nom des cartes sur ces serveurs. */
 export default async function AdminServeursPage() {
   const supabase = await createClient();
-  const [{ data: servers }, { data: busy }, { data: maps }] = await Promise.all([
+  const [{ data: servers }, { data: busy }, { data: maps }, { data: hz }, viewer] = await Promise.all([
     supabase.from("game_servers").select("*").order("label"),
     supabase.rpc("admin_busy_servers"),
     supabase.from("maps").select("id, name, server_name").order("name"),
+    supabase.rpc("admin_hetzner_state"),
+    getViewer(),
   ]);
+  const h = (hz ?? { token: false, gslt: 0, check: null, locations: null }) as { token: boolean; gslt: number; check: string | null; locations: string[] | null };
   const taken = new Map(((busy ?? []) as { server_id: string; match_id: string; status: string }[]).map((b) => [b.server_id, b]));
 
   return (
@@ -26,6 +30,39 @@ export default async function AdminServeursPage() {
         (veto terminé), puis collez la commande affichée dans la console du serveur : il lit le match sur le site et y renvoie le score
         et les statistiques. Une machine par match ou une machine à plusieurs ports : un serveur = une adresse et un port.
       </PageHeader>
+      <Glass className="mb-6 p-6 md:p-8">
+        <h2 className="mb-2 text-lg font-semibold">Hetzner Cloud et jetons Steam</h2>
+        <p className="mb-6 text-sm text-dim">
+          Pour lancer les machines chez Hetzner : jeton API du projet (Hetzner Console → projet → Sécurité → Jetons API, lecture et écriture)
+          et un jeton de serveur Steam par serveur lancé en même temps (steamcommunity.com/dev/managegameservers, application 730).
+          Rangés chiffrés dans Supabase, jamais réaffichés.
+        </p>
+        <dl className="mb-6 grid gap-2 text-sm sm:grid-cols-[12rem_1fr]">
+          <dt className="text-dim">Jeton API Hetzner</dt>
+          <dd className="flex flex-wrap items-center gap-2">
+            {h.token ? <Badge tone="good">Enregistré dans le coffre</Badge> : <Badge tone="bad">Absent</Badge>}
+            {h.check === "ok" && <Badge tone="good">Essai réussi</Badge>}
+            {h.check === "pending" && <span className="text-dim">Essai en cours : rechargez la page.</span>}
+            {h.locations && <span className="text-dim">Emplacements accessibles : {h.locations.join(", ")}</span>}
+          </dd>
+          <dt className="text-dim">Jetons Steam (GSLT)</dt>
+          <dd>{h.gslt ? <Badge tone="good">{h.gslt} enregistré{h.gslt > 1 ? "s" : ""}</Badge> : <Badge tone="bad">Aucun</Badge>}</dd>
+        </dl>
+        {h.check && !["ok", "pending"].includes(h.check) && <div className="mb-6"><Notice tone="bad">{h.check}</Notice></div>}
+        {viewer?.isSuperadmin ? (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid content-start gap-3">
+              <RpcForm fn="admin_set_hetzner_token" submit={h.token ? "Remplacer le jeton" : "Enregistrer le jeton"} success="Jeton enregistré dans le coffre." resetOnSuccess
+                className="sm:grid-cols-1" fields={[{ name: "p_token", label: "Jeton API Hetzner", type: "password", required: true }]} />
+              {h.token && <RpcButton fn="admin_check_hetzner" args={{}} label="Essayer le jeton" variant="ghost" className="justify-self-start"
+                success="Essai envoyé à Hetzner : rechargez la page dans quelques secondes." />}
+            </div>
+            <RpcForm fn="admin_set_gslt_tokens" submit={h.gslt ? "Remplacer les jetons" : "Enregistrer les jetons"} success="Jetons enregistrés dans le coffre." resetOnSuccess
+              className="sm:grid-cols-1" fields={[{ name: "p_tokens", label: "Jetons Steam, un par ligne", type: "textarea", required: true,
+                hint: "Remplace la liste entière. 4 jetons pour 4 matchs en même temps." }]} />
+          </div>
+        ) : <p className="text-sm text-dim">Les jetons se saisissent par le super-administrateur.</p>}
+      </Glass>
       <div className="grid gap-6 lg:grid-cols-2">
         <Glass className="p-6 md:p-8">
           <h2 className="mb-4 text-lg font-semibold">Serveurs déclarés</h2>

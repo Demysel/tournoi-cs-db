@@ -99,3 +99,22 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(pa.getByText("transmis par le serveur de jeu")).toBeVisible();
   await expect(pa.getByRole("link", { name: "Rejoindre la partie" })).toHaveCount(0);
 });
+
+test("jeton Hetzner et jetons Steam saisis par le super-administrateur, jamais réaffichés", async ({ browser }) => {
+  const boss = await makeUser({ superadmin: true });
+  const page = await as(browser, boss.email);
+  await page.goto("/admin/serveurs");
+  await expect(page.getByText("Absent", { exact: true })).toBeVisible();
+  const token = "Zz9".repeat(21) + "q"; // fictif
+  await page.getByLabel("Jeton API Hetzner").fill(token);
+  await page.getByRole("button", { name: "Enregistrer le jeton" }).click();
+  await expect(page.getByText("Jeton enregistré dans le coffre.")).toBeVisible();
+  await page.getByLabel("Jetons Steam, un par ligne").fill("0123456789ABCDEF0123456789ABCDEF\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+  await page.getByRole("button", { name: "Enregistrer les jetons" }).click();
+  await expect(page.getByText("Jetons enregistrés dans le coffre.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Enregistré dans le coffre")).toBeVisible();
+  await expect(page.getByText("2 enregistrés")).toBeVisible();
+  expect(await page.content()).not.toContain(token);
+  await sql("delete from vault.secrets where name in ('hetzner_api_token', 'steam_gslt_tokens')");
+});

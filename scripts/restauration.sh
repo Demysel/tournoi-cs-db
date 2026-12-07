@@ -89,4 +89,4 @@ attendus=$(wc -l < "$D/fichiers/liste.tsv")
 if [ "$presents" = "$attendus" ]; then echo "ok      fichiers du stockage $presents"; else echo "ÉCART   fichiers : $presents au lieu de $attendus"; ecarts=$((ecarts + 1)); fi
 [ "$ecarts" = 0 ] || { echo "Restauration incomplète : $ecarts écart(s)." >&2; exit 1; }
 echo "Restauration terminée et vérifiée ($n fichiers redéposés)."
-echo "À refaire à la main : clé API Brevo (Administration → Site), elle n'est jamais sauvegardée."
+echo "À refaire à la main : clé API Brevo (Administration → Site), jeton Hetzner et jetons Steam (Administration → Serveurs) ; jamais sauvegardés."
