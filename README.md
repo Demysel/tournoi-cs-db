@@ -212,6 +212,15 @@ lit le match sur le site (joueurs inscrits par SteamID, cartes et côtés du vet
 Chaque appel du serveur porte un jeton propre au match (64 caractères), vérifié par la base ; il ne donne accès qu'à ce
 match. Rien d'autre n'est à configurer côté Render ou Supabase.
 
+### 7. Discord (facultatif)
+
+Le site publie dans un serveur Discord : annonces et étapes, date et début des matchs, résultats confirmés, et les
+alertes de l'administration dans un salon privé. Étapes détaillées dans *Administration → Réglages → Discord* :
+créer le serveur, créer une application avec un robot sur <https://discord.com/developers/applications> (onglet *Bot*,
+« Reset Token »), mettre ce jeton dans Render (`DISCORD_BOT_TOKEN`), ajouter le robot au serveur avec le lien de la
+page, puis « Configurer le serveur » (superadmin) : salons et webhooks créés seuls. Donner l'accès à #organisation
+aux seuls organisateurs dans Discord.
+
 ### Bon à savoir (offres gratuites)
 
 - Render gratuit s'endort après environ 15 minutes sans visite (réveil en 30 à 60 s).
