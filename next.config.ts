@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host : "";
+const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : "";
 
 const nextConfig: NextConfig = {
   // Rendu dynamique : presque tout dépend de la session ou de données vivantes (voir DECISIONS A9).
@@ -17,6 +18,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Images : le site et le stockage Supabase seulement (un logo d'équipe ne peut pas pointer vers un site tiers).
+          { key: "Content-Security-Policy", value: `img-src 'self' data: blob: ${supabaseOrigin}` },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },

@@ -88,7 +88,7 @@ export default async function MatchPage({ params }: PageProps<"/matchs/[id]">) {
       {done && a && b && <PlayerStats matchId={m.id} maps={m.maps ?? []} teams={new Map([[a.id, a.name], [b.id, b.name]])} />}
 
       {viewer && a && b && (viewer.isAdmin || viewer.teamId === a.id || viewer.teamId === b.id) && (
-        <Backstage m={m} a={a} b={b} myTeam={viewer.teamId === a.id || viewer.teamId === b.id ? viewer.teamId : null} captain={viewer.isCaptain} admin={viewer.isAdmin}
+        <Backstage m={m} a={a} b={b} myTeam={viewer.teamId === a.id || viewer.teamId === b.id ? viewer.teamId : null} captain={viewer.isCaptain} admin={viewer.isAdmin && !(viewer.teamId === a.id || viewer.teamId === b.id)}
           deadline={board.rounds.find((r) => r.id === m.round_id)?.deadline ?? null} />
       )}
     </>

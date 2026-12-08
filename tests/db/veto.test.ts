@@ -283,6 +283,10 @@ describe("intervention et annulation", () => {
     const pool = (await vetoRow(veto)).pool;
 
     expect(await ko(deputy.db, "veto_act", { p_veto: veto, p_step: 1, p_map: pool[0] })).toMatch(/justifiez/);
+    // Capitaine adverse administrateur : il ne joue jamais le tour de l'autre équipe, même avec une justification.
+    await sql("update public.profiles set role = 'admin' where id = $1", [capB.id]);
+    expect(await ko(capB.db, "veto_act", { p_veto: veto, p_step: 1, p_map: pool[0], p_note: "Je joue à sa place." })).toMatch(/pas votre tour/);
+    await sql("update public.profiles set role = 'player' where id = $1", [capB.id]);
     await ok(deputy.db, "veto_act", { p_veto: veto, p_step: 1, p_map: pool[0], p_note: "Capitaine absent depuis 20 minutes." });
     expect((await actions(veto))[0]).toMatchObject({ team_id: m.team_a_id, by_admin: true });
     expect(await count("public.audit_logs where action = 'veto.admin_act' and match_id = $1", [m.id])).toBe(1);
