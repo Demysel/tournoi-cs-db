@@ -118,8 +118,10 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
     supabase.from("tournaments").select("status, suspended_phases").eq("id", m.tournament_id).maybeSingle<{ status: string; suspended_phases: string[] }>(),
     supabase.from("vetoes").select("*, veto_actions(*)").eq("match_id", m.id).order("created_at"),
   ]);
-  const { data: srv } = await supabase.rpc("match_server", { p_match: m.id });
+  const [{ data: srv }, { data: autoServers }] = await Promise.all([supabase.rpc("match_server", { p_match: m.id }), supabase.rpc("servers_auto")]);
   const server = srv as MatchServer | null;
+  // Serveurs pilotés par DatHost : la partie se jouera sur un serveur du site (attribué 15 min avant l'heure).
+  const onServer = !!server || autoServers === true;
   const messages = (msgs ?? []) as MatchMessage[];
   const code = [...messages].reverse().find((x) => x.is_code);
   const games = ((results ?? []) as Result[]).filter((r) => r.status !== "superseded").sort((x, y) => x.game_no - y.game_no || x.created_at.localeCompare(y.created_at));
@@ -159,42 +161,12 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
       )}
 
       {server && <JoinServer s={server} admin={admin} />}
-      <Glass className="p-6 md:p-8 lg:col-span-2">
-        <h2 className="display mb-1 text-3xl">Salon du match</h2>
-        <p className="mb-5 text-sm text-dim">
-          {server ? "La partie se joue sur le serveur de jeu ci-dessus. " : <>Les parties se jouent en <strong>match privé Valve</strong> dans CS2 : un capitaine crée la partie dans le jeu et partage ici son code.
-          Le site ne crée ni ne contrôle aucune partie. </>}Visible seulement par les deux équipes et l&apos;organisation.
-        </p>
-        {code && (
-          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-charge/8 px-4 py-3 ring-1 ring-inset ring-charge/30">
-            <span className="eyebrow text-charge">Code du match privé</span>
-            <code className="tabular select-all text-lg">{code.body}</code>
-            <span className="text-xs text-dim">partagé par {code.team_id ? name(code.team_id) : "l'organisation"} · {formatDateTime(code.created_at)}</span>
-          </div>
-        )}
-        <ol className="mb-5 grid max-h-96 gap-2 overflow-y-auto" aria-label="Messages">
-          {messages.length === 0 && <li className="text-sm text-dim">Aucun message.</li>}
-          {messages.map((x) => (
-            <li key={x.id} className={cx("rounded-xl px-4 py-2 text-sm", x.team_id === null ? "bg-steel/10" : x.team_id === myTeam ? "bg-charge/8" : "bg-white/[0.03]")}>
-              <span className="text-xs text-dim">{x.team_id ? name(x.team_id) : "Organisation"} · {formatDateTime(x.created_at)}{x.is_code ? " · code de partie" : ""}</span>
-              <p className="whitespace-pre-line">{x.body}</p>
-            </li>
-          ))}
-        </ol>
-        {(myTeam || admin) && (
-          <RpcForm fn="post_match_message" fixed={{ p_match: m.id }} submit="Envoyer" success="Message envoyé." resetOnSuccess className="sm:grid-cols-1"
-            fields={[
-              { name: "p_body", label: "Message", type: "textarea", required: true },
-              ...((iCaptain || admin) ? [{ name: "p_is_code", label: "C'est le code du match privé (affiché en évidence, jamais envoyé par e-mail)", type: "checkbox" as const }] : []),
-            ]} />
-        )}
-      </Glass>
       {(settings?.veto_enabled || vetoes.length > 0) && (
         <Glass className="p-6 md:p-8 lg:col-span-2">
           <h2 className="display mb-1 text-3xl">Veto des cartes</h2>
           <p className="mb-5 text-sm text-dim">
-            Chaque capitaine bannit ou choisit une carte à son tour ; la dernière carte restante est jouée. Le site ne configure pas la partie :
-            le capitaine qui crée la partie privée dans CS2 y sélectionne les cartes du veto.
+            Chaque capitaine bannit ou choisit une carte à son tour ; la dernière carte restante est jouée.{" "}
+            {onServer ? "Le serveur de jeu joue ensuite les cartes et les côtés du veto." : "Le site ne configure pas la partie : le capitaine qui crée la partie privée dans CS2 y sélectionne les cartes du veto."}
           </p>
           <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game}
             canStart={!!settings?.veto_enabled && launched && open && m.status !== "disputed" && !gameTaken} locked={gameTaken} />
@@ -288,7 +260,8 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
           </div>
         )}
         {m.status === "disputed" && <div className="mb-6"><Notice tone="bad">Match en litige : l&apos;organisation va trancher.</Notice></div>}
-        {open && launched && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
+        {open && server && <p className="text-sm text-dim">Le score et les statistiques remontent automatiquement du serveur à la fin de la partie : rien à déclarer.</p>}
+        {open && !server && launched && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
           <DeclareResult key={planOf(game).map((p) => p.map).join("|")} matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} pool={settings ? phasePool(settings, m.phase) : []}
             sides={!!settings?.veto_enabled && settings.veto_side_rule === "choice"} planned={planOf(game).map((p) => p.map)} />
         )}
@@ -310,6 +283,38 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
         {iCaptain && <EvidenceUpload matchId={m.id} resultId={pendingResult?.id} />}
       </Glass>
 
+      <Glass className="p-6 md:p-8 lg:col-span-2">
+        <h2 className="display mb-1 text-3xl">Salon du match</h2>
+        <p className="mb-5 text-sm text-dim">
+          {server ? "La partie se joue sur le serveur de jeu ci-dessus. "
+            : onServer ? "La partie se jouera sur un serveur du site, attribué 15 minutes avant l'heure du match une fois le veto terminé : le bouton pour rejoindre apparaîtra alors ici. "
+            : <>Les parties se jouent en <strong>match privé Valve</strong> dans CS2 : un capitaine crée la partie dans le jeu et partage ici son code.
+          Le site ne crée ni ne contrôle aucune partie. </>}Visible seulement par les deux équipes et l&apos;organisation.
+        </p>
+        {code && !server && (
+          <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-charge/8 px-4 py-3 ring-1 ring-inset ring-charge/30">
+            <span className="eyebrow text-charge">Code du match privé</span>
+            <code className="tabular select-all text-lg">{code.body}</code>
+            <span className="text-xs text-dim">partagé par {code.team_id ? name(code.team_id) : "l'organisation"} · {formatDateTime(code.created_at)}</span>
+          </div>
+        )}
+        <ol className="mb-5 grid max-h-96 gap-2 overflow-y-auto" aria-label="Messages">
+          {messages.length === 0 && <li className="text-sm text-dim">Aucun message.</li>}
+          {messages.map((x) => (
+            <li key={x.id} className={cx("rounded-xl px-4 py-2 text-sm", x.team_id === null ? "bg-steel/10" : x.team_id === myTeam ? "bg-charge/8" : "bg-white/[0.03]")}>
+              <span className="text-xs text-dim">{x.team_id ? name(x.team_id) : "Organisation"} · {formatDateTime(x.created_at)}{x.is_code ? " · code de partie" : ""}</span>
+              <p className="whitespace-pre-line">{x.body}</p>
+            </li>
+          ))}
+        </ol>
+        {(myTeam || admin) && (
+          <RpcForm fn="post_match_message" fixed={{ p_match: m.id }} submit="Envoyer" success="Message envoyé." resetOnSuccess className="sm:grid-cols-1"
+            fields={[
+              { name: "p_body", label: "Message", type: "textarea", required: true },
+              ...((iCaptain || admin) && !server ? [{ name: "p_is_code", label: "C'est le code du match privé (affiché en évidence, jamais envoyé par e-mail)", type: "checkbox" as const }] : []),
+            ]} />
+        )}
+      </Glass>
       <Glass className="p-6 md:p-8 lg:col-span-2">
         <h2 className="display mb-4 text-3xl">Signalements</h2>
         {(disputes ?? []).length === 0 && <p className="mb-5 text-sm text-dim">Aucun signalement.</p>}

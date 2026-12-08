@@ -103,6 +103,10 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(pa.getByText("Serveur réservé : le match s'y charge")).toBeVisible();
   await expect(pa.getByText("CSTV")).toHaveCount(0); // réservé à l'administration
   await expect(pa.getByText("matchzy_loadmatch_url")).toHaveCount(0);
+  // Option A : sur serveur, ni code de match privé ni déclaration à la main.
+  await expect(pa.getByText("rien à déclarer")).toBeVisible();
+  await expect(pa.getByLabel(/code du match privé/)).toHaveCount(0);
+  await expect(pa.getByRole("button", { name: /Déclarer/ })).toHaveCount(0);
 
   // 3. Le serveur lit le match (mauvais jeton refusé), puis envoie ses événements.
   expect((await request.get(url, { headers: { Authorization: `Bearer ${"0".repeat(64)}` } })).status()).toBe(401);
