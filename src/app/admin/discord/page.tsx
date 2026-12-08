@@ -41,7 +41,7 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
   const secret = !!process.env.DISCORD_CLIENT_SECRET;
   const site = ((await supabase.rpc("admin_site_config")).data as { site_url: string | null } | null)?.site_url ?? null;
   // Lu à chaque affichage (pas le cache) : l'option « Message Content Intent » peut changer dans le portail.
-  const app = token ? await discord<{ id: string; flags?: number }>("/applications/@me").catch(() => null) : null;
+  const app = token ? await discord<{ id: string; flags?: number; interactions_endpoint_url?: string | null }>("/applications/@me").catch(() => null) : null;
   const intent = !!app && !!((app.flags ?? 0) & ((1 << 18) | (1 << 19)));
   const invite = app && `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot&permissions=${INVITE_PERMISSIONS}`;
 
@@ -66,6 +66,13 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
                   <dt className="text-dim">Équipes sur Discord</dt><dd>{s.teams}</dd>
                   <dt className="text-dim">Dernière synchronisation</dt>
                   <dd>{s.sync_at ? formatDateTime(s.sync_at) : "jamais"}{s.dirty && <Badge className="ml-2">Changement en attente</Badge>}</dd>
+                  {app && <>
+                    <dt className="text-dim">Boutons des tickets</dt>
+                    <dd>{site && app.interactions_endpoint_url === `${site}/api/discord/interactions` ? <Badge tone="good">Branchés</Badge>
+                      : <Badge>Non branchés : relancez « Configurer le serveur » (Mise en place)</Badge>}</dd>
+                    <dt className="text-dim">Message Content Intent</dt>
+                    <dd>{intent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé : les tickets ne peuvent pas être archivés</Badge>}</dd>
+                  </>}
                 </dl>
                 {s.sync_error && <div className="mb-5"><Notice tone="bad">Dernière synchronisation : {s.sync_error}</Notice></div>}
                 <div className="flex flex-wrap gap-3">

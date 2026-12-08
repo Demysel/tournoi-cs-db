@@ -49,6 +49,7 @@ test("le superadmin construit le serveur en un clic ; un admin ne peut pas", asy
   // Adresse du site en http (essai local) : boutons de ticket non branchés, tout le reste en place.
   await expect(page.getByText("Serveur Discord configuré. Les boutons de ticket")).toBeVisible();
   await expect(page.getByText("Reliée à « Serveur essai »")).toBeVisible();
+  await expect(page.getByText("Message Content Intent").first()).toBeVisible();
 
   for (const n of ["bienvenue", "règlement", "annonces", "matchs", "résultats", "général", "aide", "stream", "organisation", "🎫 Tickets"]) {
     expect(fake.channels.some((c) => c.name === n), n).toBe(true);
@@ -123,14 +124,17 @@ test("boutons Discord : signature vérifiée, ticket privé ouvert", async ({ re
   expect((await request.post("/api/discord/interactions", signed({ type: 1 }, generateKeyPairSync("ed25519").privateKey))).status()).toBe(401);
   const ping = await request.post("/api/discord/interactions", signed({ type: 1 }));
   expect(await ping.json()).toEqual({ type: 1 });
-  const open = await request.post("/api/discord/interactions", signed({ type: 3, guild_id: fake.guild, data: { custom_id: "ticket:ouvrir" },
+  // Réponse « en cours » immédiate (délai de 3 s de Discord), puis le vrai message à sa place.
+  const open = await request.post("/api/discord/interactions", signed({ type: 3, token: "jeton-ouvrir", guild_id: fake.guild, data: { custom_id: "ticket:ouvrir" },
     member: { user: { id: "100000000000000888", username: "membre" }, roles: [] } }));
-  expect(await open.json()).toMatchObject({ type: 4, data: { content: expect.stringMatching(/^Ticket ouvert : <#\d+>$/), flags: 64 } });
+  expect(await open.json()).toEqual({ type: 5, data: { flags: 64 } });
+  await expect.poll(() => fake.originals.get("jeton-ouvrir")?.content).toMatch(/^Ticket ouvert : <#\d+>$/);
   const ticket = fake.channels.find((c) => c.name === "ticket-membre")!;
   // Fermeture : réponse immédiate, puis ticket recopié dans un fil de #archives-tickets et salon supprimé.
-  const close = await request.post("/api/discord/interactions", signed({ type: 3, guild_id: fake.guild, channel_id: ticket.id, data: { custom_id: "ticket:fermer" },
+  const close = await request.post("/api/discord/interactions", signed({ type: 3, token: "jeton-fermer", guild_id: fake.guild, channel_id: ticket.id, data: { custom_id: "ticket:fermer" },
     member: { user: { id: "100000000000000888", username: "membre" }, roles: [] } }));
-  expect(await close.json()).toMatchObject({ type: 4, data: { content: expect.stringContaining("Ticket fermé par membre") } });
+  expect(await close.json()).toEqual({ type: 5, data: { flags: 0 } });
+  await expect.poll(() => fake.originals.get("jeton-fermer")?.content).toContain("Ticket fermé par membre");
   await expect.poll(() => fake.channels.some((c) => c.id === ticket.id)).toBe(false);
   const archives = fake.channels.find((c) => c.name === "archives-tickets")!;
   const thread = fake.channels.find((c) => c.parent_id === archives.id && c.type === 11)!;

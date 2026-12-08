@@ -17,6 +17,7 @@ export class FakeDiscord {
   members = new Map<string, { roles: string[]; nick: string | null }>([[this.bot, { roles: ["600000000000000001"], nick: null }]]);
   messages = new Map<string, Obj[]>();
   webhooks = new Map<string, Obj[]>();
+  originals = new Map<string, Record<string, unknown>>(); // réponses aux boutons, par jeton d'interaction
   calls: { method: string; path: string; body: unknown }[] = [];
   private next = 1000;
   id = () => String(BigInt("500000000000000000") + BigInt(this.next++));
@@ -102,6 +103,11 @@ export class FakeDiscord {
       if (method === "DELETE") { this.messages.set(m[1], list.filter((x) => x !== msg)); return ok(); }
       if (method === "PATCH") Object.assign(msg, body);
       return ok(msg);
+    }
+    if ((m = path.match(/^\/webhooks\/(\d+)\/([^/]+)\/messages\/@original$/)) && method === "PATCH") {
+      if (m[1] !== this.app) return nf;
+      this.originals.set(m[2], body ?? {});
+      return ok({ id: this.id(), ...body });
     }
     if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
       let mb = this.members.get(m[1]);
