@@ -100,11 +100,35 @@ export default async function AdminMatchsPage({ searchParams }: PageProps<"/admi
         <Link href={qs({ statut: "surveiller", match: null })} className={cx("rounded-full px-3 py-1.5 ring-1", watch ? "bg-charge/15 ring-charge/40" : "text-charge ring-charge/30")}>
           À surveiller ({new Set(alerts.map((x) => x.match_id)).size})
         </Link>
-        {(Object.keys(MATCH_STATUS) as MatchStatus[]).map((k) => (
-          <Link key={k} href={qs({ statut: k, match: null })} className={cx("rounded-full px-3 py-1.5 ring-1", statut === k ? "bg-white/10 ring-white/20" : "text-dim ring-white/10")}>{MATCH_STATUS[k]}</Link>
-        ))}
+        <form action="/admin/matchs" className="flex gap-2">
+          {phase && <input type="hidden" name="phase" value={phase} />}
+          <select name="statut" defaultValue={statut ?? ""} aria-label="Statut" className="h-9 rounded-full bg-black/30 px-3 ring-1 ring-inset ring-white/10">
+            <option value="">Statut…</option>
+            {(Object.keys(MATCH_STATUS) as MatchStatus[]).map((k) => <option key={k} value={k}>{MATCH_STATUS[k]}</option>)}
+          </select>
+          <button className="rounded-full px-3 text-dim ring-1 ring-white/10 hover:text-ink">Afficher</button>
+        </form>
       </div>
-      <Glass className="overflow-x-auto">
+      {/* Téléphone : une carte par match (le tableau déborde). */}
+      <ul className="grid gap-2 md:hidden">
+        {list.map((m) => (
+          <li key={m.id}>
+            <Link href={qs({ match: m.id })} className={cx("glass grid gap-1 rounded-2xl px-4 py-3 text-sm", sel?.id === m.id && "ring-1 ring-charge/40")}>
+              <span className="flex items-center justify-between gap-2 font-medium">
+                {teams.get(m.team_a_id!)?.name} – {teams.get(m.team_b_id!)?.name}
+                <span className="tabular">{m.score_a !== null ? `${m.score_a}–${m.score_b}` : ""}</span>
+              </span>
+              <span className="text-dim">{matchLabel(m, board)} · {formatDateTime(m.scheduled_at)}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <Badge tone={statusTone(m.status)}>{displayStatus(m)}</Badge>
+                {alertsOf(m.id).map((x) => <span key={x.kind} className="text-xs text-charge">{ALERT[x.kind] ?? x.kind}</span>)}
+              </span>
+            </Link>
+          </li>
+        ))}
+        {list.length === 0 && <li className="text-center text-dim">Aucun match.</li>}
+      </ul>
+      <Glass className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[44rem] text-sm">
           <thead><tr className="eyebrow border-b border-line text-left [&>th]:px-4 [&>th]:py-3 [&>th]:font-normal"><th>Match</th><th>Phase</th><th>Date</th><th>Score</th><th>Statut</th><th /></tr></thead>
           <tbody>

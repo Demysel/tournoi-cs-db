@@ -115,8 +115,10 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
 
         {!archived && t.status === "in_progress" && (
           <Glass className="p-6 md:p-8">
-            <h2 className="mb-2 text-lg font-semibold">Suspendre une phase</h2>
-            <p className="mb-6 text-sm text-dim">
+            {/* Ouvert d'office quand une phase est suspendue (bouton « Reprendre ») ; replié sinon, action rare. */}
+            <details open={t.suspended_phases.length > 0}>
+            <summary className="cursor-pointer text-lg font-semibold">Suspendre une phase</summary>
+            <p className="mb-6 mt-2 text-sm text-dim">
               Les capitaines ne peuvent plus proposer de créneau ni déclarer ou confirmer de résultat pour les matchs de la phase ;
               l&apos;administration garde la main et le salon des matchs reste ouvert. Les équipes inscrites sont prévenues (site et e-mail),
               les relances s&apos;arrêtent et rien n&apos;est supprimé. À la reprise, prolongez si besoin les dates limites (onglet Matchs).
@@ -136,6 +138,7 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
                 ),
               )}
             </div>
+            </details>
           </Glass>
         )}
 
@@ -155,8 +158,9 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
         </Glass>
 
         <Glass className="p-6 md:p-8">
-          <h2 className="mb-2 text-lg font-semibold">Format, effectifs et règles de jeu</h2>
-          <div className="mb-5">
+          <details open={!started}>
+          <summary className="cursor-pointer text-lg font-semibold">Format, effectifs et règles de jeu</summary>
+          <div className="mb-5 mt-2">
             <Notice tone={started ? "accent" : "muted"}>
               {started
                 ? "La compétition est lancée : seuls les délais (dates limites, effectifs, réponse) peuvent encore changer."
@@ -190,6 +194,7 @@ export default async function AdminTournoiPage({ searchParams }: PageProps<"/adm
               { name: "require_same_agency", label: "Tous les joueurs d'une équipe de la même agence", type: "checkbox", defaultValue: s.require_same_agency, wide: true },
               { name: "third_place_match", label: "Match pour la 3e place", type: "checkbox", defaultValue: s.third_place_match, wide: true },
             ]} />
+          </details>
         </Glass>
 
         {create}

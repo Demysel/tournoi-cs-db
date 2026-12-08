@@ -13,12 +13,17 @@ type Player = {
 };
 
 export default async function AdminJoueursPage({ searchParams }: PageProps<"/admin/joueurs">) {
-  const q = String((await searchParams).q ?? "").trim().toLowerCase();
+  const sp = await searchParams;
+  const q = String(sp.q ?? "").trim().toLowerCase();
+  const f = String(sp.f ?? ""), ag = String(sp.agence ?? "");
   const supabase = await createClient();
   const [{ data, error }, agencies, teams, viewer] = await Promise.all([supabase.rpc("admin_list_players"), getAgencies(), getTeams(), getViewer()]);
   const agency = new Map(agencies.map((a) => [a.id, a.name]));
   const all = (data ?? []) as Player[];
-  const players = q ? all.filter((p) => [p.steam_name, p.first_name, p.last_name, p.email].some((x) => x?.toLowerCase().includes(q))) : all;
+  const players = all.filter((p) => (!q || [p.steam_name, p.first_name, p.last_name, p.email].some((x) => x?.toLowerCase().includes(q)))
+    && (!ag || (ag === "aucune" ? !p.agency_id : p.agency_id === ag))
+    && (f !== "steam" || !p.steam_verified) && (f !== "equipe" || !p.team_id) && (f !== "inactifs" || !p.is_active));
+  const field = "h-11 rounded-xl bg-black/30 px-3.5 ring-1 ring-inset ring-white/10 focus:outline-none focus:ring-2 focus:ring-charge/70";
 
   return (
     <>
@@ -26,11 +31,22 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
       <PageHeader eyebrow="Administration" title="Joueurs">{all.length} comptes. Les données personnelles affichées ici sont réservées à l&apos;organisation.
         La vérification Steam est manuelle (aucune connexion Steam automatique). Seul le super-administrateur nomme les administrateurs.</PageHeader>
       {error && <p className="mb-4 text-bad">{error.message}</p>}
-      <form className="mb-6 flex gap-2" action="/admin/joueurs">
-        <input name="q" defaultValue={q} placeholder="Rechercher (pseudo, nom, e-mail)" aria-label="Rechercher un joueur"
-          className="h-11 w-full max-w-md rounded-xl bg-black/30 px-3.5 ring-1 ring-inset ring-white/10 focus:outline-none focus:ring-2 focus:ring-charge/70" />
-        <button className="glass h-11 !rounded-full px-5 text-sm">Rechercher</button>
+      <form className="mb-6 flex flex-wrap gap-2" action="/admin/joueurs">
+        <input name="q" defaultValue={q} placeholder="Rechercher (pseudo, nom, e-mail)" aria-label="Rechercher un joueur" className={`${field} w-full max-w-md`} />
+        <select name="f" defaultValue={f} aria-label="Filtrer les joueurs" className={field}>
+          <option value="">Tous les comptes</option>
+          <option value="steam">Steam à vérifier</option>
+          <option value="equipe">Sans équipe</option>
+          <option value="inactifs">Comptes désactivés</option>
+        </select>
+        <select name="agence" defaultValue={ag} aria-label="Agence" className={field}>
+          <option value="">Toutes les agences</option>
+          <option value="aucune">Sans agence</option>
+          {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <button className="glass h-11 !rounded-full px-5 text-sm">Filtrer</button>
       </form>
+      {players.length !== all.length && <p className="mb-3 text-sm text-dim">{players.length} compte(s) sur {all.length}.</p>}
       <div className="grid gap-3">
         {players.map((p) => (
           <Glass key={p.id} className="p-5">

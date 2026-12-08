@@ -39,6 +39,7 @@ test("maintenance, suspension d'une phase et suppression d'une édition de test"
 
   // 2. Suspension de la phase de poules : motif, notice sur la page du match, reprise
   await page.goto(`/admin/tournoi?edition=${slug}`);
+  await page.getByText("Suspendre une phase", { exact: true }).click();
   await page.getByLabel("Motif de la suspension (phase de poules)").fill("Serveurs indisponibles");
   await confirmClick(page, "Suspendre la phase de poules");
   await expect(page.getByText("Phase suspendue.")).toBeVisible();

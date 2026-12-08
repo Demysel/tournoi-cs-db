@@ -41,6 +41,15 @@ export default async function AdminPage() {
     .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!)).slice(0, 6);
   const editionTeams = [...teams.values()].filter((x) => x.tournament_id === t.id).length;
   const pct = real.length ? Math.round((done / real.length) * 100) : 0;
+  const todo = ([
+    ["/admin/inscriptions", pendingRegs, "inscription(s) en attente de validation"],
+    ["/admin/litiges", disputes ?? 0, "litige(s) ouvert(s)"],
+    ["/admin/matchs?statut=result_pending", byStatus.get("result_pending") ?? 0, "résultat(s) en attente de confirmation"],
+    ["/admin/matchs?statut=proposal_pending", byStatus.get("proposal_pending") ?? 0, "proposition(s) de date sans réponse"],
+    ["/admin/matchs?statut=postponed", byStatus.get("postponed") ?? 0, "match(s) reporté(s) sans nouvelle date"],
+    ["/admin/matchs?statut=replay_needed", byStatus.get("replay_needed") ?? 0, "départage(s) à jouer après un match nul"],
+    ["/admin/equipes", rosterReqs ?? 0, "demande(s) de changement d'effectif"],
+  ] as const).filter(([, n]) => n > 0);
 
   return (
     <>
@@ -63,26 +72,16 @@ export default async function AdminPage() {
         <div className="h-2 overflow-hidden rounded-full bg-white/5" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Matchs joués">
           <div className="h-full rounded-full bg-charge" style={{ width: `${pct}%` }} />
         </div>
-        <nav className="mt-5 flex flex-wrap gap-2 text-sm" aria-label="Raccourcis">
-          {[["/admin/tournoi", "Éditions"], ["/admin/inscriptions", "Inscriptions"], ["/admin/poules", t.phase ? "Poules" : "Tirage au sort"], ["/admin/playoffs", "Playoffs"],
-            ["/admin/matchs?statut=surveiller", "Matchs à surveiller"], ["/admin/litiges", "Litiges"], ["/admin/notifications", "Annonce"], ["/admin/journal", "Journal"]].map(([href, label]) => (
-            <Link key={href} href={href} className="rounded-full px-3 py-1.5 text-dim ring-1 ring-white/10 hover:text-ink">{label}</Link>
-          ))}
-        </nav>
       </Glass>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Glass className="p-6">
           <h2 className="mb-4 text-lg font-semibold">À traiter</h2>
-          <ul className="grid gap-2 text-sm">
-            <Todo href="/admin/inscriptions" n={pendingRegs} text="inscription(s) en attente de validation" />
-            <Todo href="/admin/litiges" n={disputes ?? 0} text="litige(s) ouvert(s)" />
-            <Todo href="/admin/matchs?statut=result_pending" n={byStatus.get("result_pending") ?? 0} text="résultat(s) en attente de confirmation" />
-            <Todo href="/admin/matchs?statut=proposal_pending" n={byStatus.get("proposal_pending") ?? 0} text="proposition(s) de date sans réponse" />
-            <Todo href="/admin/matchs?statut=postponed" n={byStatus.get("postponed") ?? 0} text="match(s) reporté(s) sans nouvelle date" />
-            <Todo href="/admin/matchs?statut=replay_needed" n={byStatus.get("replay_needed") ?? 0} text="départage(s) à jouer après un match nul" />
-            <Todo href="/admin/equipes" n={rosterReqs ?? 0} text="demande(s) de changement d'effectif" />
-          </ul>
+          {todo.length === 0 ? <p className="text-sm text-dim">Rien à traiter.</p> : (
+            <ul className="grid gap-2 text-sm">
+              {todo.map(([href, n, text]) => <Todo key={href} href={href} n={n} text={text} />)}
+            </ul>
+          )}
         </Glass>
         <Glass className="p-6">
           <h2 className="mb-4 text-lg font-semibold">Matchs par statut</h2>
@@ -134,7 +133,7 @@ function Todo({ href, n, text }: { href: string; n: number; text: string }) {
     <li>
       <Link href={href} className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-4 py-3 hover:bg-white/[0.06]">
         <span className="flex items-center gap-3">
-          {n > 0 ? <AlertTriangle className="size-4 text-charge" /> : <span className="size-4" />}
+          <AlertTriangle className="size-4 text-charge" />
           <span><strong className="tabular">{n}</strong> {text}</span>
         </span>
         <ArrowRight className="size-4 text-dim" />

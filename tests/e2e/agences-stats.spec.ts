@@ -24,6 +24,7 @@ test("agence : création avec informations, désactivation, retirée de l'inscri
 
   await page.reload();
   const card = page.getByRole("listitem", { name: `Agence ${name}` });
+  await card.getByText("Modifier le nom, la ville, les informations").click();
   await expect(card.getByLabel("Informations complémentaires")).toHaveValue("Site de la Part-Dieu");
   await card.getByRole("button", { name: "Désactiver" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Confirmer" }).click();

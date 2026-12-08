@@ -42,12 +42,15 @@ export default async function AdminAgencesPage() {
                       {s ? `${s.editions} édition(s) · ${s.titles} titre(s) · ${s.finals} finale(s) · ${s.played} rencontre(s) jouée(s), ${s.wins} victoire(s)` : "Aucune rencontre validée"}
                     </span>
                   </div>
-                  <RpcForm fn="admin_upsert_agency" fixed={{ p_id: a.id }} submit="Enregistrer" success="Agence mise à jour." className="sm:grid-cols-2"
-                    fields={[
-                      { name: "p_name", label: "Nom", required: true, defaultValue: a.name },
-                      { name: "p_city", label: "Ville ou localisation", defaultValue: a.city },
-                      { name: "p_info", label: "Informations complémentaires", type: "textarea", defaultValue: a.info, wide: true },
-                    ]} />
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-dim">Modifier le nom, la ville, les informations</summary>
+                    <RpcForm fn="admin_upsert_agency" fixed={{ p_id: a.id }} submit="Enregistrer" success="Agence mise à jour." className="mt-3 sm:grid-cols-2"
+                      fields={[
+                        { name: "p_name", label: "Nom", required: true, defaultValue: a.name },
+                        { name: "p_city", label: "Ville ou localisation", defaultValue: a.city },
+                        { name: "p_info", label: "Informations complémentaires", type: "textarea", defaultValue: a.info, wide: true },
+                      ]} />
+                  </details>
                   <details className="text-sm">
                     <summary className="cursor-pointer text-dim">Joueurs rattachés ({players.length})</summary>
                     <p className="mt-2">{players.length === 0 ? "Aucun." : players.map((p) => p.steam_name + (p.is_active ? "" : " (compte désactivé)")).join(", ")}</p>
