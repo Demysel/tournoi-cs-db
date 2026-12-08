@@ -95,7 +95,7 @@ export default async function EspacePage() {
             </Glass>
           ) : (
             <Empty icon={<Users className="size-8" />} title="Vous n'avez pas encore d'équipe" action={<LinkButton href="/espace/equipe">Créer ou rejoindre une équipe</LinkButton>}>
-              Il faut 5 titulaires pour inscrire une équipe au tournoi.
+              Il faut {current?.settings.starters ?? 5} titulaires pour inscrire une équipe au tournoi.
             </Empty>
           )}
 

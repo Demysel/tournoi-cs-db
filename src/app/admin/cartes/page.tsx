@@ -19,6 +19,7 @@ export default async function AdminCartesPage() {
   const { data: valve } = await supabase.rpc("admin_valve_news");
   const v = valve as { checked_at: string | null; last_error: string | null; news: { title: string; url: string; published_at: string; changes: string[] }[] } | null;
   const { data: problems } = current ? await supabase.rpc("admin_veto_problems", { p_tournament: current.tournament.id }) : { data: null };
+  const { data: serversAuto } = await supabase.rpc("servers_auto");
   const s = current?.settings;
   const options = (pool: string[]) => [
     ...maps.filter((m) => m.pm_available).map((m) => ({ value: m.name, label: m.name })),
@@ -46,6 +47,13 @@ export default async function AdminCartesPage() {
             disparaît dès qu&apos;une carte est enregistrée.
           </Notice>
         ))}
+
+        {serversAuto && s && !s.veto_enabled && (
+          <Notice tone="bad">
+            <strong>Serveurs automatiques actifs, veto désactivé :</strong> un match n&apos;obtient un serveur qu&apos;une fois son veto terminé.
+            Activez le veto ci-dessous, sinon aucun match ne recevra de serveur.
+          </Notice>
+        )}
 
         {current && s ? (
           <Glass className="p-6 md:p-8">

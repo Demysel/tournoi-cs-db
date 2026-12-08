@@ -219,6 +219,28 @@ describe("serveurs de jeu", () => {
     await sql("update public.game_servers set dathost = false where id = $1", [srv]);
   });
 
+  it("serveurs automatiques : veto pas terminé 30 min avant → capitaines prévenus ; toujours sans serveur 5 min avant → administration alertée", async () => {
+    const { caps, matches } = await edition();
+    const [m] = matches;
+    const capA = caps.get(m.team_a_id)!;
+    const srv = await ok<string>(admin.db, "admin_save_game_server", { p_id: null, p_label: "Alerte", p_host: `srv-${uid()}.example.test`, p_port: 27015, p_dathost: true });
+    await sql("update public.matches set status = 'scheduled', scheduled_at = now() + interval '20 minutes' where id = $1", [m.id]);
+    const alerts = () => sql("select private.server_alerts_cron()");
+    const notifs = (user: string, kind: string) => sql<{ title: string; body: string }>(
+      "select title, body from public.notifications where user_id = $1 and kind = $2 and match_id = $3", [user, kind, m.id]);
+    await alerts();
+    await alerts(); // une seule fois par horaire
+    expect(await notifs(capA.id, "veto")).toEqual([expect.objectContaining({ title: "Veto des cartes à terminer", body: expect.stringMatching(/terminez le veto/) })]);
+    expect(await notifs(caps.get(m.team_b_id)!.id, "veto")).toHaveLength(1);
+    expect(await notifs(admin.id, "server")).toEqual([]); // pas encore à 5 minutes
+    await sql("update public.matches set scheduled_at = now() + interval '4 minutes' where id = $1", [m.id]); // reprogrammé
+    await alerts();
+    expect(await notifs(capA.id, "veto")).toHaveLength(2);
+    expect(await notifs(admin.id, "server")).toEqual([expect.objectContaining({ title: "Match sans serveur de jeu", body: expect.stringMatching(/veto des cartes pas terminé/) })]);
+    await sql("update public.game_servers set dathost = false where id = $1", [srv]);
+    await sql("update public.matches set scheduled_at = null, status = 'to_schedule' where id = $1", [m.id]);
+  });
+
   it("litige : le résultat du serveur n'est pas appliqué, l'administration est prévenue", async () => {
     const { caps, matches } = await edition();
     const [m] = matches;

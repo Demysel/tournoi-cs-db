@@ -75,6 +75,9 @@ test("veto BO1 par les deux capitaines, côté, validation et écart signalé", 
 
   // 4. Résultat : carte du veto proposée ; côté obtenu différent → écart signalé, rien n'est modifié
   await pa.reload();
+  // Un serveur DatHost créé par un autre test fait passer en mode serveur : formulaire de secours replié
+  const secours = pa.getByText("Partie jouée hors serveur (secours)");
+  if (await secours.isVisible()) await secours.click();
   await expect(pa.getByLabel("Carte jouée 1")).toHaveValue(pool[6]);
   await pa.getByLabel(`Côté de départ de ${nameA}, carte 1`).selectOption("T");
   await pa.getByLabel(`Manches de ${nameA}, carte 1`).fill("13");

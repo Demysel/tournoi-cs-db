@@ -79,6 +79,9 @@ test("du compte au palmarès", async ({ browser }) => {
   // 6. Résultat contesté → litige, jamais compté au classement
   const capIsA = match.team_a_id !== rival.teamId;
   const fill = async (page: Page, scoreCaptain: number, scoreRival: number) => {
+    // Mode serveur (serveur DatHost d'un autre test) : formulaire de secours replié
+    const secours = page.getByText("Partie jouée hors serveur (secours)");
+    if (await secours.isVisible()) await secours.click();
     await page.getByLabel("Carte jouée 1").fill("Mirage");
     const labels = await page.getByLabel(/Manches de .*, carte 1/).all();
     await labels[0].fill(String(capIsA ? scoreCaptain : scoreRival));
