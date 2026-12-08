@@ -75,6 +75,11 @@ describe("serveurs de jeu", () => {
     expect(await ko(admin.db, "admin_assign_server", { p_match: m2.id, p_server: srv })).toMatch(/veto des cartes/);
     expect(await ko(capA.db, "admin_assign_server", { p_match: m.id, p_server: srv })).toMatch(/administration/);
     await ok(admin.db, "admin_assign_server", { p_match: m.id, p_server: srv });
+    // serveur attribué : la notification « Veto validé » parle du serveur, pas de partie privée
+    const [{ id: vid }] = await sql<{ id: string }>("select id from public.vetoes where match_id = $1", [m.id]);
+    for (const t of [m.team_a_id, m.team_b_id]) await ok(caps.get(t)!.db, "veto_validate", { p_veto: vid });
+    const [{ body }] = await sql<{ body: string }>("select body from public.notifications where match_id = $1 and title = 'Veto validé' limit 1", [m.id]);
+    expect(body).toMatch(/serveur de jeu chargera/);
     await runVeto(m2.id, caps);
     expect(await ko(admin.db, "admin_assign_server", { p_match: m2.id, p_server: srv })).toMatch(/déjà attribué/);
 

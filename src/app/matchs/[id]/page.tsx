@@ -170,7 +170,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
             Chaque capitaine bannit ou choisit une carte à son tour ; la dernière carte restante est jouée.{" "}
             {onServer ? "Le serveur de jeu joue ensuite les cartes et les côtés du veto." : "Le site ne configure pas la partie : le capitaine qui crée la partie privée dans CS2 y sélectionne les cartes du veto."}
           </p>
-          <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game} images={mapImages}
+          <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game} images={mapImages} onServer={onServer}
             canStart={!!settings?.veto_enabled && launched && open && m.status !== "disputed" && !gameTaken} locked={gameTaken} />
         </Glass>
       )}
@@ -262,10 +262,13 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
           </div>
         )}
         {m.status === "disputed" && <div className="mb-6"><Notice tone="bad">Match en litige : l&apos;organisation va trancher.</Notice></div>}
-        {open && server && <p className="text-sm text-dim">Le score et les statistiques remontent automatiquement du serveur à la fin de la partie : rien à déclarer.</p>}
+        {open && onServer && !pendingResult && <p className="text-sm text-dim">Le score et les statistiques remontent automatiquement du serveur à la fin de la partie : rien à déclarer.</p>}
         {open && !server && launched && iCaptain && m.status !== "disputed" && (!pendingResult || pendingResult.team_id === myTeam) && (
+          // serveurs automatiques : la déclaration à la main n'est qu'un secours (partie jouée en match privé), repliée
+          <Fold on={onServer && !pendingResult} summary="Partie jouée hors serveur (secours) : déclarer le score à la main">
           <DeclareResult key={planOf(game).map((p) => p.map).join("|")} matchId={m.id} format={m.format} teamA={a.name} teamB={b.name} previous={pendingResult?.maps} pool={settings ? phasePool(settings, m.phase) : []}
             sides={!!settings?.veto_enabled && settings.veto_side_rule === "choice"} planned={planOf(game).map((p) => p.map)} />
+          </Fold>
         )}
         {!open && <p className="text-sm text-dim">Match terminé{m.is_forfeit ? " par forfait" : ""}.</p>}
 
@@ -361,4 +364,9 @@ function TeamSide({ team, side, won }: { team: { id: string; name: string; logo_
   );
   const cls = cx("flex flex-col items-center gap-3 text-center", side === "a" ? "md:flex-row md:text-left" : "md:flex-row-reverse md:text-right");
   return team ? <Link href={`/equipes/${team.id}`} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
+}
+
+/** Replie son contenu dans un bloc dépliable quand `on`, sinon l'affiche tel quel. */
+function Fold({ on, summary, children }: { on: boolean; summary: string; children: React.ReactNode }) {
+  return on ? <details className="mt-3"><summary className="cursor-pointer text-sm text-dim">{summary}</summary><div className="mt-3">{children}</div></details> : <>{children}</>;
 }

@@ -210,6 +210,10 @@ describe("veto BO1", () => {
     await ok(capB.db, "veto_validate", { p_veto: veto });
     expect((await vetoRow(veto)).status).toBe("validated");
     expect(await count("public.notifications where match_id = $1 and title = 'Veto validé'", [m.id])).toBe(2);
+    // texte selon le mode : serveur de jeu du site ou partie privée
+    const [{ auto }] = await sql<{ auto: boolean }>("select exists (select 1 from public.game_servers where dathost) as auto");
+    const [{ body }] = await sql<{ body: string }>("select body from public.notifications where match_id = $1 and title = 'Veto validé' limit 1", [m.id]);
+    expect(body).toMatch(auto ? /serveur de jeu chargera/ : /Créez la partie privée/);
 
     // Côté de départ obtenu enregistré avec le résultat ; carte hors pool refusée.
     expect(await ko(capA.db, "declare_result", { p_match: m.id, p_maps: [{ map: decider, a: 13, b: 5, side_a: "X" }] })).toMatch(/Côté invalide/);

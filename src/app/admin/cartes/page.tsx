@@ -36,7 +36,7 @@ export default async function AdminCartesPage() {
           Le pool Premier se coche ici, à la main (CS2 → Jouer → Premier). Chaque heure, le site lit les annonces officielles de CS2 sur Steam et
           vous prévient quand Valve change le pool.{" "}
           {v?.last_error ? `Dernière lecture impossible : ${v.last_error}` : v?.checked_at ? `Dernière lecture : ${formatDateTime(v.checked_at)}.` : "Première lecture dans l'heure."}
-          Activez le veto seulement après un test réel à 10 joueurs en partie privée avec les cartes du pool.
+          Activez le veto seulement après un test réel à 10 joueurs avec les cartes du pool (sur le serveur de jeu, ou en partie privée sans serveur).
         </Notice>
 
         {v?.news.map((n) => (

@@ -15,9 +15,10 @@ type TeamLite = { id: string; name: string };
 const STATUS: Record<Veto["status"], string> = { in_progress: "En cours", done: "À valider", validated: "Validé", cancelled: "Annulé" };
 const DOING = { ban: "bannir une carte", pick: "choisir une carte", side: "choisir son côté de départ", decider: "" } as const;
 
-export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, captain, admin, game, canStart, locked, images }: {
+export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, captain, admin, game, canStart, locked, images, onServer }: {
   matchId: string; vetoes: Veto[]; actions: VetoAction[]; teamA: TeamLite; teamB: TeamLite;
   images: Record<string, string>; // nom de carte en minuscules → image du catalogue
+  onServer: boolean; // partie jouée sur un serveur du site (attribué ou attribution automatique)
   myTeam: string | null; captain: boolean; admin: boolean;
   game: number; // partie en cours (après d'éventuels matchs nuls)
   canStart: boolean; // veto activé, compétition lancée, match ouvert, pas de résultat pour cette partie
@@ -38,7 +39,7 @@ export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, capt
   return (
     <div className="grid gap-6">
       {current ? (
-        <Board veto={current} acts={acts(current)} teamA={teamA} name={name} myTeam={myTeam} iCaptain={iCaptain} admin={admin} locked={locked} images={images} />
+        <Board veto={current} acts={acts(current)} teamA={teamA} name={name} myTeam={myTeam} iCaptain={iCaptain} admin={admin} locked={locked} images={images} onServer={onServer} />
       ) : canStart && (iCaptain || admin) ? (
         <div className="grid gap-3">
           <p className="text-sm text-dim">
@@ -103,9 +104,9 @@ function line(a: VetoAction, name: (id: string | null) => string) {
 /** Teinte stable par nom de carte : les tuiles se distinguent sans reprendre de visuel du jeu. */
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
-function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked, images }: {
+function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked, images, onServer }: {
   veto: Veto; acts: VetoAction[]; teamA: TeamLite; name: (id: string | null) => string;
-  myTeam: string | null; iCaptain: boolean; admin: boolean; locked: boolean; images: Record<string, string>;
+  myTeam: string | null; iCaptain: boolean; admin: boolean; locked: boolean; images: Record<string, string>; onServer: boolean;
 }) {
   const { run, pending, state } = useRpc();
   const [sel, setSel] = useState<string | null>(null);
@@ -212,7 +213,8 @@ function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked, image
         <Notice tone={veto.status === "validated" ? "good" : "accent"}>
           <strong>Cartes à jouer :</strong>{" "}
           {planned.map((p, i) => `${i + 1}. ${p.map}${p.sideA ? ` (${teamA.name} commence ${p.sideA})` : ""}`).join(" · ")}.
-          {veto.status === "validated"
+          {veto.status === "validated" && onServer ? " Le serveur de jeu chargera ces cartes et ces côtés : rien à configurer."
+            : veto.status === "validated"
             ? " Le capitaine qui crée la partie privée dans CS2 y sélectionne ces cartes ; tout écart sera signalé à la déclaration du résultat."
             : ` Chaque capitaine valide le veto${validated.length ? ` (déjà validé par ${validated.map(name).join(", ")})` : ""}.`}
         </Notice>

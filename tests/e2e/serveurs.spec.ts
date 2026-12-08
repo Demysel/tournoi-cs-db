@@ -62,6 +62,7 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
     else await ok(who.db, "veto_act", { p_veto: veto, p_step: n, p_map: (await sql<{ r: string[] }>("select private.veto_remaining($1) r", [veto]))[0].r[0] });
   }
   const [{ map }] = await sql<{ map: string }>("select map from public.veto_actions where veto_id = $1 and kind = 'decider'", [veto]);
+  for (const t of [m.team_a_id, m.team_b_id]) await ok(caps.get(t)!.db, "veto_validate", { p_veto: veto });
 
   // 1. Administration : déclaration du serveur, attribution au match, commande de chargement.
   const adm = await as(browser, admin.email);
@@ -75,6 +76,14 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await adm.getByRole("button", { name: "Ajouter le serveur" }).click();
   await expect(adm.getByText("Serveur ajouté.")).toBeVisible();
   await expect(adm.getByText(`Serveur ${tag}`, { exact: true })).toBeVisible();
+
+  // 0. Serveur DatHost déclaré (attribution automatique), pas encore attribué au match : score annoncé automatique, déclaration à la main repliée (secours).
+  const cap0 = await as(browser, caps.get(m.team_a_id)!.email);
+  await cap0.goto(`/matchs/${m.id}`);
+  await expect(cap0.getByText("rien à déclarer")).toBeVisible();
+  await expect(cap0.getByRole("button", { name: "Déclarer la partie" })).toBeHidden();
+  await cap0.getByText("Partie jouée hors serveur (secours)").click();
+  await expect(cap0.getByRole("button", { name: "Déclarer la partie" })).toBeVisible();
 
   await adm.goto(`/admin/matchs?match=${m.id}`);
   await adm.getByRole("combobox", { name: /^Serveur Le veto/ }).selectOption({ label: `Serveur ${tag} (203.0.113.10:${port})` });
@@ -107,6 +116,9 @@ test("serveur MatchZy : attribution, rejoindre, configuration, événements, ré
   await expect(pa.getByText("rien à déclarer")).toBeVisible();
   await expect(pa.getByLabel(/code du match privé/)).toHaveCount(0);
   await expect(pa.getByRole("button", { name: /Déclarer/ })).toHaveCount(0);
+  // veto validé : le serveur charge les cartes, plus aucune mention de partie privée
+  await expect(pa.getByText(/Le serveur de jeu chargera ces cartes/)).toBeVisible();
+  await expect(pa.getByText(/partie privée/)).toHaveCount(0);
 
   // 3. Le serveur lit le match (mauvais jeton refusé), puis envoie ses événements.
   expect((await request.get(url, { headers: { Authorization: `Bearer ${"0".repeat(64)}` } })).status()).toBe(401);
