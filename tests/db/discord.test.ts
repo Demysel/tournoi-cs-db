@@ -38,36 +38,39 @@ describe("Discord", () => {
     const [a, b] = [await name(m1.team_a_id!), await name(m1.team_b_id!)];
 
     await ok(admin.db, "admin_set_match_schedule", { p_match: m1.id, p_slot_local: future(7) });
-    const [sched] = await posts("matchs", `**${a}** vs **${b}**`);
-    expect(sched).toMatch(/^📅 .* · BO1\nle \d{2}\/\d{2}\/\d{4} à 18:30/);
+    const [sched] = await posts("matchs", `## ${a} vs ${b}`);
+    expect(sched).toMatch(/^MATCH PROGRAMMÉ · BO1\n## .+ vs .+\n\*\*<t:\d+:F>\*\*\n-# <t:\d+:R>/);
 
     // Score déclaré par un capitaine : non confirmé, rien de publié ; confirmé par l'adversaire : publié.
     const cap = (team: string) => teams.find((x) => x.teamId === team)!.captain;
     const res = await ok<string>(cap(m1.team_a_id!).db, "declare_result", { p_match: m1.id, p_maps: bo1(13, 9) });
-    expect(await posts("resultats", `**${a}**`)).toEqual([]);
+    expect(await posts("resultats", `## ${a}`)).toEqual([]);
     await ok(cap(m1.team_b_id!).db, "respond_result", { p_result: res, p_confirm: true });
-    expect(await posts("resultats", `**${a}**`)).toEqual([expect.stringMatching(new RegExp(`^✅ \\*\\*.+\\*\\* 13 - 9 \\*\\*.+\\*\\* · BO1 · Mirage\\nVainqueur : \\*\\*${a}\\*\\*`))]);
+    const [result] = await posts("resultats", `## ${a}`);
+    expect(result).toMatch(new RegExp(`^RÉSULTAT · BO1\\n## .+  13 – 9  .+\\n\\*\\*${a}\\*\\* l'emporte`));
+    expect(result).toContain(`\n\`\`\`\nMirage    13 – 9   ${a}\n\`\`\``); // tableau des scores
 
     // Litige : rien de publié tant que l'administration n'a pas tranché.
     await ok(cap(m2.team_a_id!).db, "open_dispute", { p_match: m2.id, p_kind: "no_show", p_reason: "Motif interne à ne pas publier" });
     expect((await sql("select 1 from private.discord_log where content like '%Motif interne%' and channel <> 'organisation'"))).toEqual([]);
     await ok(admin.db, "admin_forfeit", { p_match: m2.id, p_forfeiting_team: m2.team_b_id, p_note: "Pas de réponse" });
-    expect(await posts("resultats", `l'emporte par forfait contre **${await name(m2.team_b_id!)}**`)).toHaveLength(1);
+    expect(await posts("resultats", `l'emporte par forfait\ncontre **${await name(m2.team_b_id!)}**`)).toHaveLength(1);
 
     // Heure de début atteinte : publié une fois, pas deux.
     await sql("update public.matches set status = 'scheduled', scheduled_at = now() - interval '1 minute' where id = $1", [m3.id]);
     await sql("select private.discord_cron()");
     await sql("select private.discord_cron()");
-    expect(await posts("matchs", `**${await name(m3.team_a_id!)}** vs **${await name(m3.team_b_id!)}** : le match commence`)).toHaveLength(1);
+    expect(await posts("matchs", `## ${await name(m3.team_a_id!)} vs ${await name(m3.team_b_id!)}\nLe match commence`)).toHaveLength(1);
   });
 
   it("annonces, champion, alertes de l'administration dans le salon privé ; mentions désactivées", async () => {
     const title = `Annonce ${uid()}`;
     await ok(admin.db, "admin_send_notification", { p_audience: "all", p_target: null, p_title: title, p_body: "@everyone venez" });
-    expect(await posts("annonces", title)).toEqual([expect.stringContaining(`📢 **${title}**\n@everyone venez`)]);
+    expect(await posts("annonces", title)).toEqual([expect.stringContaining(`ANNONCE\n## ${title}\n@everyone venez`)]);
     const [req] = await sql<{ body: string }>(
       "select convert_from(q.body, 'utf8') body from net.http_request_queue q join private.discord_log l on l.request_id = q.id where l.content like $1", [`%${title}%`]);
-    if (req) expect(JSON.parse(req.body)).toMatchObject({ allowed_mentions: { parse: [] }, username: "Tournoi CS2" });
+    if (req) expect(JSON.parse(req.body)).toMatchObject({ allowed_mentions: { parse: [] }, username: "Tournoi CS2",
+      embeds: [{ color: 0xffb020, author: { name: "ANNONCE" }, description: expect.stringContaining(`## ${title}`) }] });
 
     const alert = `Alerte ${uid()}`;
     await sql("select private.notify_admins('server', $1, 'détail', '/admin/matchs')", [alert]);
@@ -91,8 +94,8 @@ describe("Discord", () => {
     const team = (id: string) => `hook:team:${id}`;
 
     await ok(admin.db, "admin_set_match_schedule", { p_match: m.id, p_slot_local: future(5) });
-    expect(await posts(team(A), "📅")).toHaveLength(1);
-    expect(await posts(team(B), "📅")).toHaveLength(1);
+    expect(await posts(team(A), "MATCH PROGRAMMÉ")).toHaveLength(1);
+    expect(await posts(team(B), "MATCH PROGRAMMÉ")).toHaveLength(1);
 
     await sql("select private.notify_team($1, true, 'dispute', 'Litige interne', 'à ne pas publier', '/x', $2)", [A, m.id]);
     await sql("select private.notify_team($1, false, 'groups', 'Les poules sont publiées', 'Poule A', '/tournoi')", [A]);
@@ -103,26 +106,26 @@ describe("Discord", () => {
     const [{ id: gs }] = await sql<{ id: string }>("insert into public.game_servers (label, host, port) values ('Essai', $1, 27015) returning id", [`srv-${uid().slice(0, 8)}.example.test`]);
     await sql("insert into private.match_servers (match_id, server_id, loaded_at) values ($1, $2, now())", [m.id, gs]);
     await sql("select private.notify_team($1, false, 'match_ready', 'Serveur prêt : rejoignez la partie', 'Le serveur attend', '/matchs/x', $2)", [B, m.id]);
-    expect(await posts(team(B), "Serveur prêt")).toEqual([expect.stringMatching(/\nConsole de CS2 : `connect srv-.+\.example\.test:27015`/)]);
+    expect(await posts(team(B), "Serveur prêt")).toEqual([expect.stringMatching(/^SERVEUR PRÊT · .+\n## Serveur prêt[^]*Dans la console de CS2 :\n```\nconnect srv-.+\.example\.test:27015\n```/)]);
 
     // Rappel 30 minutes avant : salon de chaque équipe seulement, rôle de l'équipe mentionné, une fois par horaire.
     await sql("insert into private.discord_objects (key, discord_id) values ($1, '500000000000000201')", [`role:team:${A}`]);
     await sql("update public.matches set scheduled_at = now() + interval '20 minutes' where id = $1", [m.id]);
     await sql("select private.discord_cron()");
     await sql("select private.discord_cron()");
-    expect(await posts(team(A), "⏰")).toEqual([expect.stringMatching(/^⏰ <@&500000000000000201> Votre match contre \*\*.+\*\* commence dans (19|20) min/)]);
-    expect(await posts(team(B), "⏰")).toEqual([expect.stringMatching(/^⏰ Votre match contre/)]); // rôle inconnu : sans mention
-    expect(await posts("matchs", "Votre match contre")).toEqual([]);
+    expect(await posts(team(A), "RAPPEL")).toEqual([expect.stringMatching(/^<@&500000000000000201>\nRAPPEL · BO1\n## Contre .+ <t:\d+:R>\nDébut à \*\*<t:\d+:t>\*\*/)]);
+    expect(await posts(team(B), "RAPPEL")).toEqual([expect.stringMatching(/^RAPPEL · BO1\n## Contre /)]); // rôle inconnu : sans mention
+    expect(await posts("matchs", "RAPPEL")).toEqual([]);
     expect(await posts(team(A), "prévoyez le temps")).toEqual([]); // BO1 : pas de mention du BO
     await sql("update public.matches set format = 'bo3', scheduled_at = now() + interval '25 minutes' where id = $1", [m.id]); // reprogrammé : nouveau rappel
     await sql("select private.discord_cron()");
-    expect(await posts(team(A), "⏰")).toHaveLength(2);
+    expect(await posts(team(A), "RAPPEL")).toHaveLength(2);
     expect(await posts(team(A), "prévoyez le temps")).toEqual([expect.stringMatching(/\*\*BO3\*\* : les cartes s'enchaînent, prévoyez le temps de jouer tout le BO \(jusqu'à 3 cartes\)/)]);
     await sql("delete from private.discord_objects where key = $1", [`role:team:${A}`]);
 
     await sql("update public.matches set scheduled_at = now() - interval '1 minute' where id = $1", [m.id]);
     await sql("select private.discord_cron()");
-    expect(await posts(team(A), "le match commence")).toHaveLength(1);
+    expect(await posts(team(A), "Le match commence")).toHaveLength(1);
 
     // État de synchronisation : adresse retirée ; enregistrement sans adresse : adresse gardée.
     await sql("update private.app_config set discord_sync_started = null");
