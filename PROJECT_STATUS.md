@@ -53,7 +53,7 @@ _Mis à jour à chaque étape importante._
   - Tests : 12 unitaires, 36 d'intégration de la base, 6 parcours Playwright.
 
 - **Addendum 2 — veto des cartes (pick & ban) (testé, en production depuis le 7 décembre 2026, désactivé par défaut).**
-  - Catalogue des cartes (Administration → Cartes et veto) avec disponibilité en partie privée Valve vérifiée à la main, datée et journalisée.
+  - Catalogue des cartes (Administration → Cartes et veto) : pool Premier coché à la main, daté et journalisé ; alerte (notification et bandeau) quand Valve annonce un changement du pool (annonces Steam lues chaque heure).
   - Par édition : pool des poules et de la phase finale, séquences BO1 / BO3 / BO5, équipe qui commence, règle des côtés,
     règle de la partie de départage ; cohérence vérifiée ; **désactivé par défaut** (test réel à 10 joueurs à faire avant).
   - Page du match : tuiles stylisées, tour de jeu, bans et choix des capitaines à tour de rôle, carte restante automatique,
@@ -118,7 +118,7 @@ _Mis à jour à chaque étape importante._
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 23 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 24 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,
@@ -146,8 +146,8 @@ _Mis à jour à chaque étape importante._
 - Ajouter dans `src/app/fonts` le texte de la licence OFL de chaque police, avec sa
   mention de copyright (à télécharger depuis le dépôt officiel de chaque police).
 
-- Avant d'activer le veto d'une édition : remplir le catalogue des cartes (Administration → Cartes et veto), vérifier
-  chaque carte en partie privée dans CS2, puis faire un test réel à 10 joueurs avec le pool choisi.
+- Avant d'activer le veto d'une édition : cocher le pool Premier dans le catalogue des cartes (Administration →
+  Cartes et veto, d'après CS2 → Jouer → Premier), puis faire un test réel à 10 joueurs avec le pool choisi.
 
 ## Décisions métier en attente
 

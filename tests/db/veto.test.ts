@@ -15,7 +15,7 @@ afterAll(closeSql);
 
 const count = async (q: string, p: unknown[] = []) => (await sql<{ n: number }>(`select count(*)::int as n from ${q}`, p))[0].n;
 
-/** Crée n cartes au catalogue (disponibles en partie privée par défaut). */
+/** Crée n cartes au catalogue (dans le pool Premier par défaut). */
 async function makeMaps(n = 7, pm = true) {
   const tag = uid();
   const names = Array.from({ length: n }, (_, i) => `Carte${i + 1}-${tag}`);
@@ -72,7 +72,7 @@ describe("catalogue des cartes", () => {
     expect(await ko(admin.db, "admin_save_map", { p_id: null, p_name: "x", p_pm_available: true })).toMatch(/2 à 30/);
 
     const t = await makeOpenTournament(admin);
-    expect(await ko(admin.db, "admin_update_veto_settings", { p_tournament: t, p: { map_pool: [name] } })).toMatch(/pas disponible en partie privée/);
+    expect(await ko(admin.db, "admin_update_veto_settings", { p_tournament: t, p: { map_pool: [name] } })).toMatch(/pas dans le pool Premier/);
     expect(await ko(admin.db, "admin_update_veto_settings", { p_tournament: t, p: { map_pool: [`Inconnue-${uid()}`] } })).toMatch(/pas dans le catalogue/);
 
     await ok(admin.db, "admin_save_map", { p_id: id, p_name: null, p_pm_available: true, p_note: "Vérifié en partie privée." });
@@ -344,14 +344,14 @@ describe("match nul et départage", () => {
   }, 120_000);
 });
 
-describe("disponibilité en partie privée Valve", () => {
+describe("pool Premier", () => {
   it("une carte retirée bloque l'ouverture d'un veto, sans toucher au veto en cours ; suppression d'une édition de test", async () => {
     const { t, m, pool, caps, capA } = await vetoEdition("bo1", 3);
     const veto = await ok<string>(capA.db, "start_veto", { p_match: m.id });
     await ok(admin.db, "admin_save_map", { p_id: await mapId(pool[6]), p_name: null, p_pm_available: false, p_note: "Retirée par Valve." });
 
     const other = (await matchesOf(t, "groups")).find((x) => x.id !== m.id)!;
-    expect(await ko(caps.get(other.team_a_id)!.db, "start_veto", { p_match: other.id })).toMatch(/indisponibles en partie privée.*Cartes et veto/);
+    expect(await ko(caps.get(other.team_a_id)!.db, "start_veto", { p_match: other.id })).toMatch(/hors du pool Premier.*Cartes et veto/);
     const problems = await ok<string[]>(admin.db, "admin_veto_problems", { p_tournament: t });
     expect(problems.length > 0 && problems.every((x) => x.includes(pool[6]))).toBe(true);
     expect(await ko(admin.db, "admin_update_veto_settings", { p_tournament: t, p: { veto_starter: "other" } })).toMatch(/Veto incohérent/);
@@ -367,4 +367,55 @@ describe("disponibilité en partie privée Valve", () => {
     expect(await count("public.vetoes where id = $1", [veto])).toBe(0);
     expect(await count("public.veto_actions where veto_id = $1", [veto])).toBe(0);
   }, 180_000);
+});
+
+describe("pool Premier : annonces de Valve", () => {
+  it("annonce du pool repérée une fois, changements lus, administration prévenue ; alerte retirée après vérification ; erreurs de lecture", async () => {
+    const tag = uid();
+    const day = 86_400;
+    const now = Math.floor(Date.now() / 1000);
+    const item = (gid: string, contents: string, date: number, feedname = "steam_community_announcements") =>
+      ({ gid, title: `Counter-Strike 2 Update ${tag}`, url: `https://example.test/${gid}`, contents, date, feedname });
+    const body = { appnews: { newsitems: [
+      item(`${tag}-1`, "[p]\\[ PREMIER ][/p][list][*][p]Added Cache to the Active Duty Map Pool[/p][/*][*][p]Removed Overpass from the Active Duty Map Pool[/p][/*][/list]", now + day),
+      item(`${tag}-2`, "Minimal starter map guides have been added for all Active Duty maps.", now + day), // ne parle pas du pool
+      item(`${tag}-3`, "Added Train to the Active Duty Map Pool", now - 400 * day), // trop ancienne
+      item(`${tag}-4`, "Added Vertigo to the Active Duty Map Pool", now + day, "external"), // pas une annonce de Valve
+    ] } };
+    expect((await sql<{ n: number }>("select private.valve_news_scan($1::jsonb) n", [body]))[0].n).toBe(1);
+    expect((await sql<{ n: number }>("select private.valve_news_scan($1::jsonb) n", [body]))[0].n).toBe(0); // déjà vue
+    const [news] = await sql<{ changes: string[] }>("select changes from private.valve_news where gid = $1", [`${tag}-1`]);
+    expect(news.changes).toEqual(["Ajoutée : Cache", "Retirée : Overpass"]);
+    const notes = await sql<{ body: string; link: string }>("select body, link from public.notifications where user_id = $1 and kind = 'maps' and body like $2",
+      [admin.id, `%${tag}%`]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].body).toContain("Ajoutée : Cache, Retirée : Overpass");
+    expect(notes[0].link).toBe("/admin/cartes");
+
+    const player = await makeUser();
+    expect(await ok(player.db, "admin_valve_news")).toBeNull();
+    const shown = async () => (await ok<{ news: { url: string }[] }>(admin.db, "admin_valve_news")).news.some((n) => n.url.endsWith(`${tag}-1`));
+    expect(await shown()).toBe(true);
+    // Catalogue vérifié après l'annonce : l'alerte disparaît.
+    const [name] = await makeMaps(1);
+    await sql("update public.maps set pm_checked_at = now() + interval '2 days' where name = $1", [name]);
+    expect(await shown()).toBe(false);
+    await ok(admin.db, "admin_delete_map", { p_id: await mapId(name) });
+
+    // Tâche planifiée : lit la réponse précédente puis redemande ; erreur de Steam gardée pour l'affichage.
+    const resp = async (status: number, content: string) => {
+      const [{ id }] = await sql<{ id: number }>("insert into net._http_response (id, status_code, content, created) values ((select coalesce(max(id), 0) + 1000 from net._http_response), $1, $2, now()) returning id", [status, content]);
+      await sql("update private.valve_watch set request_id = $1", [id]);
+      await sql("select private.valve_news_cron()");
+      return (await sql<{ request_id: number; last_error: string | null; checked_at: string | null }>("select * from private.valve_watch"))[0];
+    };
+    let w = await resp(500, "");
+    expect(w.last_error).toBe("Steam : HTTP 500");
+    w = await resp(200, "pas du json");
+    expect(w.last_error).toBe("Réponse de Steam illisible.");
+    w = await resp(200, JSON.stringify({ appnews: { newsitems: [] } }));
+    expect(w.last_error).toBeNull();
+    expect(w.checked_at).not.toBeNull();
+    expect(Number(w.request_id)).toBeGreaterThan(0); // nouvelle demande partie (bigint lu en texte)
+  });
 });

@@ -9,17 +9,19 @@ export const metadata = { title: "Cartes et veto" };
 
 type MapRow = { id: string; name: string; pm_available: boolean; pm_checked_at: string | null; note: string };
 
-/** Catalogue des cartes (disponibilité en partie privée Valve vérifiée à la main) et réglages du veto de l'édition courante. */
+/** Catalogue des cartes (pool Premier coché à la main, alerte quand Valve annonce un changement) et réglages du veto de l'édition courante. */
 export default async function AdminCartesPage() {
   const current = await getTournament();
   const supabase = await createClient();
   const { data } = await supabase.from("maps").select("*").order("name");
   const maps = (data ?? []) as MapRow[];
+  const { data: valve } = await supabase.rpc("admin_valve_news");
+  const v = valve as { checked_at: string | null; last_error: string | null; news: { title: string; url: string; published_at: string; changes: string[] }[] } | null;
   const { data: problems } = current ? await supabase.rpc("admin_veto_problems", { p_tournament: current.tournament.id }) : { data: null };
   const s = current?.settings;
   const options = (pool: string[]) => [
     ...maps.filter((m) => m.pm_available).map((m) => ({ value: m.name, label: m.name })),
-    ...pool.filter((x) => !maps.some((m) => m.name === x && m.pm_available)).map((x) => ({ value: x, label: `${x} (indisponible en partie privée)` })),
+    ...pool.filter((x) => !maps.some((m) => m.name === x && m.pm_available)).map((x) => ({ value: x, label: `${x} (hors du pool Premier)` })),
   ];
 
   return (
@@ -30,9 +32,19 @@ export default async function AdminCartesPage() {
       </PageHeader>
       <div className="grid gap-6">
         <Notice tone="accent">
-          Le site ne contacte pas Valve : la disponibilité de chaque carte en partie privée se vérifie dans CS2 et s&apos;enregistre ici, datée.
+          Le pool Premier se coche ici, à la main (CS2 → Jouer → Premier). Chaque heure, le site lit les annonces officielles de CS2 sur Steam et
+          vous prévient quand Valve change le pool.{" "}
+          {v?.last_error ? `Dernière lecture impossible : ${v.last_error}` : v?.checked_at ? `Dernière lecture : ${formatDateTime(v.checked_at)}.` : "Première lecture dans l'heure."}
           Activez le veto seulement après un test réel à 10 joueurs en partie privée avec les cartes du pool.
         </Notice>
+
+        {v?.news.map((n) => (
+          <Notice key={n.url} tone="bad">
+            <strong>Valve change le pool Premier</strong> ({formatDateTime(n.published_at)}) : {n.changes.length ? n.changes.join(", ") : "voir l'annonce"}.{" "}
+            <a href={n.url} target="_blank" rel="noreferrer" className="text-charge">{n.title}</a>. Mettez le catalogue à jour ci-dessous : l&apos;alerte
+            disparaît dès qu&apos;une carte est enregistrée.
+          </Notice>
+        ))}
 
         {current && s ? (
           <Glass className="p-6 md:p-8">
@@ -57,7 +69,7 @@ export default async function AdminCartesPage() {
                 { name: "veto_enabled", label: "Veto des cartes activé", type: "checkbox", defaultValue: s.veto_enabled, wide: true,
                   hint: "Refusé tant que les pools et les séquences ne sont pas cohérents." },
                 { name: "map_pool", label: "Pool des poules", type: "multi", defaultValue: s.map_pool, options: options(s.map_pool),
-                  hint: "Seules les cartes disponibles en partie privée peuvent être cochées." },
+                  hint: "Seules les cartes du pool Premier peuvent être cochées." },
                 { name: "playoff_map_pool", label: "Pool de la phase finale", type: "multi", defaultValue: s.playoff_map_pool, options: options(s.playoff_map_pool),
                   hint: "Aucune carte cochée = même pool que les poules." },
                 { name: "veto_bo1", label: "Séquence BO1", defaultValue: s.veto_sequences.bo1, required: true },
@@ -84,26 +96,26 @@ export default async function AdminCartesPage() {
         <Glass className="p-6 md:p-8">
           <h2 className="mb-2 text-lg font-semibold">Catalogue des cartes</h2>
           <p className="mb-6 text-sm text-dim">
-            Liste commune à toutes les éditions. Une carte qui n&apos;est plus disponible en partie privée bloque l&apos;ouverture des nouveaux vetos
+            Liste commune à toutes les éditions. Une carte sortie du pool Premier bloque l&apos;ouverture des nouveaux vetos
             qui l&apos;utilisent, sans toucher aux vetos en cours. Historique dans le <Link href="/admin/journal?action=map" className="text-charge">journal</Link>.
           </p>
           <RpcForm fn="admin_save_map" fixed={{ p_id: null }} submit="Ajouter la carte" success="Carte ajoutée." resetOnSuccess className="sm:grid-cols-3"
             fields={[
               { name: "p_name", label: "Nom de la carte", required: true, placeholder: "Nom affiché dans CS2" },
-              { name: "p_note", label: "Note (facultatif)", placeholder: "Ex. : vérifiée en partie privée le 12/01" },
-              { name: "p_pm_available", label: "Disponible en partie privée Valve (vérifié)", type: "checkbox", defaultValue: true },
+              { name: "p_note", label: "Note (facultatif)", placeholder: "Ex. : saison 5" },
+              { name: "p_pm_available", label: "Dans le pool Premier", type: "checkbox", defaultValue: true },
             ]} />
           {maps.length === 0 ? <p className="mt-6 text-sm text-dim">Aucune carte au catalogue.</p> : (
             <ul className="mt-6 grid gap-2">
               {maps.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-3 text-sm">
                   <span className="font-medium">{m.name}</span>
-                  <Badge tone={m.pm_available ? "good" : "bad"}>{m.pm_available ? "Partie privée : oui" : "Partie privée : non"}</Badge>
+                  <Badge tone={m.pm_available ? "good" : "bad"}>{m.pm_available ? "Pool Premier" : "Hors pool Premier"}</Badge>
                   <span className="text-dim">vérifiée le {formatDateTime(m.pm_checked_at)}{m.note ? ` · ${m.note}` : ""}</span>
                   <span className="ml-auto flex flex-wrap gap-2">
                     <RpcButton fn="admin_save_map" args={{ p_id: m.id, p_name: null, p_pm_available: !m.pm_available, p_note: null }} className="h-9 px-3"
-                      label={m.pm_available ? "Marquer indisponible" : "Marquer disponible"} success="Disponibilité enregistrée."
-                      confirm={m.pm_available ? `Marquer ${m.name} indisponible en partie privée ? Les vetos qui l'utilisent ne pourront plus s'ouvrir.` : `Confirmer que ${m.name} est disponible en partie privée Valve (vérifié dans CS2) ?`} />
+                      label={m.pm_available ? "Retirer du pool" : "Ajouter au pool"} success="Pool Premier enregistré."
+                      confirm={m.pm_available ? `Retirer ${m.name} du pool Premier ? Les vetos qui l'utilisent ne pourront plus s'ouvrir.` : `Ajouter ${m.name} au pool Premier ?`} />
                     <RpcButton fn="admin_delete_map" args={{ p_id: m.id }} label="Supprimer" variant="danger" className="h-9 px-3" success="Carte supprimée."
                       confirm={`Supprimer ${m.name} du catalogue ? Refusé si elle est dans le pool d'une édition.`} />
                   </span>
