@@ -105,6 +105,19 @@ describe("Discord", () => {
     await sql("select private.notify_team($1, false, 'match_ready', 'Serveur prêt : rejoignez la partie', 'Le serveur attend', '/matchs/x', $2)", [B, m.id]);
     expect(await posts(team(B), "Serveur prêt")).toEqual([expect.stringMatching(/\nConsole de CS2 : `connect srv-.+\.example\.test:27015`/)]);
 
+    // Rappel 30 minutes avant : salon de chaque équipe seulement, rôle de l'équipe mentionné, une fois par horaire.
+    await sql("insert into private.discord_objects (key, discord_id) values ($1, '500000000000000201')", [`role:team:${A}`]);
+    await sql("update public.matches set scheduled_at = now() + interval '20 minutes' where id = $1", [m.id]);
+    await sql("select private.discord_cron()");
+    await sql("select private.discord_cron()");
+    expect(await posts(team(A), "⏰")).toEqual([expect.stringMatching(/^⏰ <@&500000000000000201> Votre match contre \*\*.+\*\* commence dans (19|20) min/)]);
+    expect(await posts(team(B), "⏰")).toEqual([expect.stringMatching(/^⏰ Votre match contre/)]); // rôle inconnu : sans mention
+    expect(await posts("matchs", "Votre match contre")).toEqual([]);
+    await sql("update public.matches set scheduled_at = now() + interval '25 minutes' where id = $1", [m.id]); // reprogrammé : nouveau rappel
+    await sql("select private.discord_cron()");
+    expect(await posts(team(A), "⏰")).toHaveLength(2);
+    await sql("delete from private.discord_objects where key = $1", [`role:team:${A}`]);
+
     await sql("update public.matches set scheduled_at = now() - interval '1 minute' where id = $1", [m.id]);
     await sql("select private.discord_cron()");
     expect(await posts(team(A), "le match commence")).toHaveLength(1);
