@@ -219,7 +219,7 @@ Le robot du site construit et tient à jour le serveur Discord : rôles (Organis
 tickets privés, salons texte et vocal privés par équipe. Les joueurs lient leur compte dans leur profil : ils rejoignent
 le serveur avec leurs rôles et le pseudo « Pseudo [Équipe] ». Étapes détaillées dans *Administration → Réglages →
 Discord* : créer le serveur ; sur <https://discord.com/developers/applications>, créer l'application, son robot
-(*Bot* → « Reset Token » → `DISCORD_BOT_TOKEN` dans Render) et son secret (*OAuth2* → « Reset Secret » →
+(*Bot* → « Reset Token » → `DISCORD_BOT_TOKEN` dans Render ; même onglet : activer « Message Content Intent », sans quoi les tickets ne peuvent pas être archivés) et son secret (*OAuth2* → « Reset Secret » →
 `DISCORD_CLIENT_SECRET` dans Render), déclarer l'adresse de retour `https://<site>/api/discord/retour` (*OAuth2* →
 *Redirects*) ; ajouter le robot au serveur avec le lien de la page, puis « Configurer le serveur » (superadmin).
 

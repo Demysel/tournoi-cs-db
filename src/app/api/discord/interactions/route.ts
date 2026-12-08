@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   }
   const { data } = await gameServerDb().rpc("discord_ticket_info");
   try {
-    const r = await handleInteraction(JSON.parse(body), discord, (data ?? {}) as { guild: string | null; tickets: string | null; orga: string | null });
+    const r = await handleInteraction(JSON.parse(body), discord, (data ?? {}) as { guild: string | null; tickets: string | null; orga: string | null; archives: string | null });
     if (r.after) after(r.after);
     return Response.json(r.response);
   } catch {

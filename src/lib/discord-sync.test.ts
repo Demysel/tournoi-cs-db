@@ -131,18 +131,38 @@ describe("tickets d'aide", () => {
   it("ouvre un salon privé (un seul par membre) et le ferme", async () => {
     const f = new FakeDiscord();
     const r = await syncDiscord(state(f), f.api);
-    const info = { guild: f.guild, tickets: r.objects["cat:tickets"].id, orga: r.objects["role:orga"].id };
+    const info = { guild: f.guild, tickets: r.objects["cat:tickets"].id, orga: r.objects["role:orga"].id, archives: r.objects["ch:tickets-archives"].id };
     const click = (id: string, user = U2, channel?: string, roles: string[] = []) => ({ type: 3, guild_id: f.guild, channel_id: channel,
       data: { custom_id: id }, member: { user: { id: user, username: "duchill" }, roles } });
     const open = await handleInteraction(click("ticket:ouvrir"), f.api, info);
-    const ticket = f.channels.find((c) => c.parent_id === info.tickets)!;
+    const ticket = f.channels.find((c) => c.parent_id === info.tickets && String(c.topic).includes("ticket:"))!;
     expect(open.response).toMatchObject({ type: 4, data: { content: `Ticket ouvert : <#${ticket.id}>`, flags: 64 } });
     expect((ticket.permission_overwrites as { id: string }[]).map((o) => o.id)).toEqual(expect.arrayContaining([f.guild, U2, info.orga]));
     expect((await handleInteraction(click("ticket:ouvrir"), f.api, info)).response).toMatchObject({ data: { content: expect.stringContaining("déjà un ticket") } });
     // Un autre membre ne peut pas fermer le ticket ; son auteur, si.
     expect((await handleInteraction(click("ticket:fermer", U1, ticket.id), f.api, info)).after).toBeUndefined();
+    f.handle("POST", `/channels/${ticket.id}/messages`, { content: "Mon coéquipier ne peut pas se connecter", author: { id: U2, username: "duchill" } });
+    // Sans « Message Content Intent » : fermeture refusée, rien n'est perdu.
+    f.appFlags = 0;
+    expect((await handleInteraction(click("ticket:fermer", U2, ticket.id), f.api, info)).after).toBeUndefined();
+    f.appFlags = 1 << 19;
+    // Archivage en échec : le ticket est gardé.
+    const failing = (async (path: string, init?: { method?: string; body?: unknown }) => {
+      if (path.endsWith("/threads")) throw new Error("Discord indisponible");
+      return f.api(path, init);
+    }) as typeof f.api;
+    await (await handleInteraction(click("ticket:fermer", U2, ticket.id), failing, info)).after!();
+    expect(f.channels.some((c) => c.id === ticket.id)).toBe(true);
+    // Fermé par son auteur : tout le ticket recopié dans un fil de #archives-tickets, puis salon supprimé.
     const close = await handleInteraction(click("ticket:fermer", U2, ticket.id), f.api, info);
-    expect(close.after).toBeTypeOf("function");
+    await close.after!();
+    expect(f.channels.some((c) => c.id === ticket.id)).toBe(false);
+    const thread = f.channels.find((c) => c.parent_id === info.archives && c.type === 11)!;
+    expect(String(thread.name)).toMatch(/^ticket-duchill · \d{2}\/\d{2}\/\d{4}$/);
+    const archived = (f.messages.get(thread.id) ?? []).map((x) => String(x.content)).join("\n");
+    expect(archived).toMatch(/^🎫 \*\*Ticket de duchill\*\* · fermé par duchill le /);
+    expect(archived.indexOf("décrivez votre demande")).toBeLessThan(archived.indexOf("Mon coéquipier ne peut pas se connecter")); // ordre conservé
+    expect(archived).toContain("⚠️ Archivage impossible"); // y compris l'essai manqué
     expect(await handleInteraction({ type: 1 }, f.api, info)).toEqual({ response: { type: 1 } });
   }, 15_000);
 

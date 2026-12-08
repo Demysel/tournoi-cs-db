@@ -104,7 +104,7 @@ export async function syncDiscord(s: SyncState, api: Api) {
     const stream = await channel("ch:stream", "stream", TEXT, diffusion, [...readOnly, ow(caster, P.SEND)], "Matchs diffusés et liens des streams (casters).");
     await channel("vc:cast", "Plateau cast", VOICE, diffusion, [ow(g, 0, P.CONNECT), ow(caster, P.CONNECT | P.SPEAK), ow(orga, P.CONNECT | P.SPEAK), bot]);
     const aideCat = await cat("cat:aide", "🛟 Aide");
-    const aide = await channel("ch:aide", "aide", TEXT, aideCat, null, "Une question ? Posez-la ici ou ouvrez un ticket privé avec l'organisation.");
+    const aide = await channel("ch:aide", "aide", TEXT, aideCat, readOnly, "Une question ? Ouvrez un ticket privé avec l'organisation (bouton ci-dessous).");
 
     // Équipes : un salon texte et un vocal par équipe active, privés (rôle de l'équipe et organisation).
     const teams = [...s.teams].sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -125,7 +125,8 @@ export async function syncDiscord(s: SyncState, api: Api) {
       }
     }
     for (const key of Object.keys(objects).filter((k) => k.startsWith("hook:team:") && !activeTeams.has(k.slice(10)))) delete objects[key];
-    await cat("cat:tickets", "🎫 Tickets", hidden(orga));
+    const ticketsCat = await cat("cat:tickets", "🎫 Tickets", hidden(orga));
+    await channel("ch:tickets-archives", "archives-tickets", TEXT, ticketsCat, hidden(orga), "Un fil par ticket fermé, avec tous ses messages (organisation seulement).");
     const organisation = await cat("cat:organisation", "🛡️ Organisation", hidden(orga));
     await channel("ch:organisation", "organisation", TEXT, organisation, hidden(orga), "Alertes de l'administration du site (privé).");
     await channel("vc:organisation", "Organisation", VOICE, organisation, hidden(orga));
@@ -206,8 +207,8 @@ export async function syncDiscord(s: SyncState, api: Api) {
 
     await message("msg:aide", aide, [
       `## Besoin d'aide ?`,
-      `Posez votre question ici : la communauté et l'organisation y répondent.`,
-      `Pour un sujet privé (problème d'équipe, litige, compte), ouvrez un **ticket** : un salon visible de vous et de l'organisation seulement.`,
+      `Une question, un problème d'équipe, de compte ou de match ? Ouvrez un **ticket** : un salon visible de vous et de l'organisation seulement.`,
+      `Une fois la réponse obtenue, fermez-le avec le bouton « Fermer le ticket » : il est archivé pour l'organisation.`,
       `Pour contester un résultat, utilisez la page du match sur le site : c'est elle qui fait foi.`,
     ].join("\n"), [{ type: 1, components: [{ type: 2, style: 1, label: "Ouvrir un ticket", custom_id: "ticket:ouvrir", emoji: { name: "🎫" } }] }]);
 

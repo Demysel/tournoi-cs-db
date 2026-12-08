@@ -1,7 +1,7 @@
 import { RpcButton } from "@/components/rpc";
 import { Badge, Button, Glass, Notice, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/data";
-import { discordApp, discordToken, INVITE_PERMISSIONS } from "@/lib/discord";
+import { discord, discordToken, INVITE_PERMISSIONS } from "@/lib/discord";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,7 +40,9 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
   const token = !!discordToken();
   const secret = !!process.env.DISCORD_CLIENT_SECRET;
   const site = ((await supabase.rpc("admin_site_config")).data as { site_url: string | null } | null)?.site_url ?? null;
-  const app = token ? await discordApp().catch(() => null) : null;
+  // Lu à chaque affichage (pas le cache) : l'option « Message Content Intent » peut changer dans le portail.
+  const app = token ? await discord<{ id: string; flags?: number }>("/applications/@me").catch(() => null) : null;
+  const intent = !!app && !!((app.flags ?? 0) & ((1 << 18) | (1 << 19)));
   const invite = app && `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot&permissions=${INVITE_PERMISSIONS}`;
 
   return (
@@ -86,7 +88,7 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
               <li><span className="text-ink">🏆 Tournoi CS2</span> : #annonces, #matchs, #résultats, en lecture seule, publiés par le site.</li>
               <li><span className="text-ink">💬 Communauté</span> : #général, #recherche-joueurs, #clips-et-highlights, vocaux Salon 1 et Salon 2.</li>
               <li><span className="text-ink">🎙️ Diffusion</span> : #stream (casters) et vocal Plateau cast (casters et organisation).</li>
-              <li><span className="text-ink">🛟 Aide</span> : #aide avec le bouton « Ouvrir un ticket » : salon privé entre le membre et l&apos;organisation, dans 🎫 Tickets.</li>
+              <li><span className="text-ink">🛟 Aide</span> : #aide, en lecture seule, avec le bouton « Ouvrir un ticket » : salon privé entre le membre et l&apos;organisation, dans 🎫 Tickets. Fermé par son auteur ou l&apos;organisation, le ticket est recopié en entier dans un fil de #archives-tickets (organisation seulement), puis supprimé.</li>
               <li><span className="text-ink">👥 Équipes</span> : pour chaque équipe active, un salon texte et un vocal privés (l&apos;équipe et l&apos;organisation). Le salon texte reçoit les infos des matchs de l&apos;équipe : date, début, veto et cartes, serveur prêt (commande « connect »), résultat validé, délais ; jamais les litiges ni les résultats à confirmer. Équipe qui ne joue plus : texte archivé dans 🗄️ Archives, vocal et rôle supprimés.</li>
               <li><span className="text-ink">🛡️ Organisation</span> : #organisation (alertes du site) et un vocal, privés.</li>
               <li><span className="text-ink">Joueurs liés</span> : rôles et pseudo « Pseudo [Équipe] » mis à jour seuls après chaque changement sur le site (effectif, inscription, nom d&apos;équipe, rôle). Jamais le nom réel.</li>
@@ -109,6 +111,11 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
                   Sur <a className="text-charge" href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">discord.com/developers/applications</a> :
                   « New Application » (nom : Tournoi CS2), onglet « Bot », « Reset Token », copiez le jeton. Dans Render, service du site,
                   « Environment » : ajoutez la variable <code>DISCORD_BOT_TOKEN</code> avec ce jeton, puis enregistrez (le site redémarre).
+                </p>
+                <p className="mt-2 text-dim">
+                  Toujours dans l&apos;onglet « Bot », section « Privileged Gateway Intents » : activez « Message Content Intent » puis « Save Changes ».
+                  Sans lui, le robot ne peut pas relire les tickets pour les archiver (ils ne se ferment pas).{" "}
+                  {app && (intent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé</Badge>)}
                 </p>
               </li>
               <li>

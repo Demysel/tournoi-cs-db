@@ -10,6 +10,7 @@ export class FakeDiscord {
   app = "700000000000000001";
   verifyKey = "0".repeat(64);
   owner: string | null = null; // propriétaire du serveur : Discord refuse au robot de changer son pseudo
+  appFlags = 1 << 19; // « Message Content Intent » activé (sinon les messages sont relus vides)
   interactionsUrl: string | null = null;
   roles: Obj[] = [{ id: this.guild, name: "@everyone", permissions: "0" }, { id: "600000000000000001", name: "Tournoi CS2", permissions: String(INVITE_PERMISSIONS), managed: true }];
   channels: Obj[] = [];
@@ -20,8 +21,10 @@ export class FakeDiscord {
   private next = 1000;
   id = () => String(BigInt("500000000000000000") + BigInt(this.next++));
 
-  handle(method: string, path: string, body: Record<string, unknown> | null): { status: number; body?: unknown } {
-    this.calls.push({ method, path, body });
+  handle(method: string, fullPath: string, body: Record<string, unknown> | null): { status: number; body?: unknown } {
+    this.calls.push({ method, path: fullPath, body });
+    const [path, qs] = fullPath.split("?");
+    const query = new URLSearchParams(qs ?? "");
     const ok = (b?: unknown, status = 200) => ({ status: b === undefined ? 204 : status, body: b });
     const nf = { status: 404, body: { message: "Unknown" } };
     const g = this.guild;
@@ -29,7 +32,7 @@ export class FakeDiscord {
     if (path === "/users/@me") return ok({ id: this.bot, bot: true });
     if (path === "/applications/@me") {
       if (method === "PATCH") this.interactionsUrl = String(body?.interactions_endpoint_url ?? "");
-      return ok({ id: this.app, verify_key: this.verifyKey, interactions_endpoint_url: this.interactionsUrl });
+      return ok({ id: this.app, verify_key: this.verifyKey, interactions_endpoint_url: this.interactionsUrl, flags: this.appFlags });
     }
     if (path === "/users/@me/guilds") return ok([{ id: g, name: "Serveur essai" }]);
     if (path === "/oauth2/token") return ok({ access_token: "jeton-acces-essai", token_type: "Bearer" });
@@ -67,6 +70,12 @@ export class FakeDiscord {
       if (method === "PATCH") Object.assign(c, body);
       return ok(c);
     }
+    if ((m = path.match(/^\/channels\/(\d+)\/threads$/))) {
+      if (!this.channels.some((x) => x.id === m![1])) return nf;
+      const t = { id: this.id(), parent_id: m[1], permission_overwrites: [], ...body } as Obj;
+      this.channels.push(t);
+      return ok(t, 201);
+    }
     if ((m = path.match(/^\/channels\/(\d+)\/webhooks$/))) {
       if (!this.channels.some((x) => x.id === m![1])) return nf;
       const list = this.webhooks.get(m[1]) ?? [];
@@ -78,8 +87,13 @@ export class FakeDiscord {
     if ((m = path.match(/^\/channels\/(\d+)\/messages(?:\/(\d+))?$/))) {
       if (!this.channels.some((x) => x.id === m![1])) return nf;
       const list = this.messages.get(m[1]) ?? [];
+      if (!m[2] && method === "GET") { // du plus récent au plus ancien, comme Discord
+        const before = query.get("before");
+        return ok(list.filter((x) => !before || BigInt(x.id) < BigInt(before)).reverse().slice(0, Number(query.get("limit") ?? 50))
+          .map((x) => (this.appFlags & ((1 << 18) | (1 << 19)) ? x : { ...x, content: "" })));
+      }
       if (!m[2]) {
-        const msg = { id: this.id(), ...body } as Obj;
+        const msg = { id: this.id(), author: { id: this.bot, username: "Tournoi CS2" }, timestamp: new Date().toISOString(), ...body } as Obj;
         this.messages.set(m[1], [...list, msg]);
         return ok(msg);
       }

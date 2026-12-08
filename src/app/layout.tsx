@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { EditionNote } from "@/components/edition-note";
 import { Notice } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
+import { DISCORD_INVITE } from "@/lib/site";
 
 const saira = localFont({ src: "./fonts/saira.woff2", variable: "--font-saira", weight: "100 900", display: "swap", declarations: [{ prop: "font-stretch", value: "50% 125%" }] });
 const instrument = localFont({ src: "./fonts/instrument-sans.woff2", variable: "--font-instrument", weight: "400 700", display: "swap" });
@@ -65,6 +66,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/annonces" className="hover:text-ink">Annonces</Link>
               <Link href="/reglement" className="hover:text-ink">Règlement</Link>
               <Link href="/confidentialite" className="hover:text-ink">Confidentialité</Link>
+              <Link href="/mentions-legales" className="hover:text-ink">Mentions légales</Link>
+              <a href={DISCORD_INVITE} target="_blank" rel="noreferrer" className="hover:text-ink">Discord</a>
             </nav>
           </div>
         </footer>

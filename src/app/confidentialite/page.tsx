@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Glass, PageHeader } from "@/components/ui";
+import { CONTACT } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Confidentialité" };
 
@@ -37,7 +38,7 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ["Vos droits", [
     "Vous pouvez modifier vos informations, délier votre compte Discord et supprimer votre compte à tout moment depuis « Mon espace » → « Profil » (sauf pendant un tournoi en cours où votre équipe est engagée : contactez alors l'organisation).",
-    "Pour toute autre demande (accès, rectification, opposition), adressez-vous aux représentants du personnel organisateurs.",
+    `Pour toute autre demande (accès, rectification, opposition) : ${CONTACT}.`,
   ]],
 ];
 
