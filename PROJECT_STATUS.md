@@ -122,10 +122,14 @@ _Mis à jour à chaque étape importante._
     #organisation (privé) avec un webhook chacun. Essai, délier, derniers messages et leur état.
   - Publications : annonces et étapes, date et début des matchs (tâche `tournoi-discord` chaque minute), résultats
     confirmés, alertes de l'administration dans #organisation. Testé contre un faux Discord local, pas encore contre Discord.
+  - Serveur complet (décision A2-40) : rôles, accueil, règlement, communauté, diffusion, aide avec tickets, salons privés
+    par équipe, archives ; « Lier mon compte Discord » dans le profil (secret `DISCORD_CLIENT_SECRET` dans Render),
+    rôles et pseudo « Pseudo [Équipe] » ; synchronisation automatique après chaque changement (route `/api/discord/sync`)
+    ou « Synchroniser maintenant » ; boutons signés (`/api/discord/interactions`).
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 28 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 29 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,

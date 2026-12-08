@@ -214,12 +214,14 @@ match. Rien d'autre n'est à configurer côté Render ou Supabase.
 
 ### 7. Discord (facultatif)
 
-Le site publie dans un serveur Discord : annonces et étapes, date et début des matchs, résultats confirmés, et les
-alertes de l'administration dans un salon privé. Étapes détaillées dans *Administration → Réglages → Discord* :
-créer le serveur, créer une application avec un robot sur <https://discord.com/developers/applications> (onglet *Bot*,
-« Reset Token »), mettre ce jeton dans Render (`DISCORD_BOT_TOKEN`), ajouter le robot au serveur avec le lien de la
-page, puis « Configurer le serveur » (superadmin) : salons et webhooks créés seuls. Donner l'accès à #organisation
-aux seuls organisateurs dans Discord.
+Le robot du site construit et tient à jour le serveur Discord : rôles (Organisation, Caster, Capitaine, Joueur, un par
+équipe), accueil et règlement, annonces / matchs / résultats publiés par le site, communauté, diffusion, aide avec
+tickets privés, salons texte et vocal privés par équipe. Les joueurs lient leur compte dans leur profil : ils rejoignent
+le serveur avec leurs rôles et le pseudo « Pseudo [Équipe] ». Étapes détaillées dans *Administration → Réglages →
+Discord* : créer le serveur ; sur <https://discord.com/developers/applications>, créer l'application, son robot
+(*Bot* → « Reset Token » → `DISCORD_BOT_TOKEN` dans Render) et son secret (*OAuth2* → « Reset Secret » →
+`DISCORD_CLIENT_SECRET` dans Render), déclarer l'adresse de retour `https://<site>/api/discord/retour` (*OAuth2* →
+*Redirects*) ; ajouter le robot au serveur avec le lien de la page, puis « Configurer le serveur » (superadmin).
 
 ### Bon à savoir (offres gratuites)
 

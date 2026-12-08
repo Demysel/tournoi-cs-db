@@ -1,23 +1,31 @@
 import { RpcButton } from "@/components/rpc";
 import { Badge, Button, Glass, Notice, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/data";
-import { discord, discordToken, INVITE_PERMISSIONS } from "@/lib/discord";
+import { discordApp, discordToken, INVITE_PERMISSIONS } from "@/lib/discord";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Discord" };
 
-type Status = { guild: string | null; name: string | null; channels: string[];
+type Status = { guild: string | null; name: string | null; channels: string[]; sync_at: string | null; sync_error: string | null;
+  dirty: string | null; linked: number; teams: number;
   log: { channel: string; content: string; at: string; status: number | null; error: string | null }[] };
 
 const CODES: Record<string, [string, "good" | "bad"]> = {
-  ok: ["Serveur Discord configuré : salons créés et reliés au site. Un message d'essai est parti dans #organisation.", "good"],
+  ok: ["Serveur Discord configuré : rôles, catégories, salons, accueil, règlement et tickets en place. Un message d'essai est parti dans #organisation.", "good"],
+  ok_sans_tickets: ["Serveur Discord configuré. Les boutons de ticket ne répondront qu'une fois l'adresse du site en https réglée (Réglages → Site) : relancez « Configurer le serveur » ensuite.", "bad"],
+  ok_erreurs: ["Serveur Discord configuré, avec des erreurs (voir « Dernière synchronisation ») : relancez « Synchroniser maintenant ».", "bad"],
   jeton: ["Jeton du robot absent ou refusé par Discord : vérifiez la variable DISCORD_BOT_TOKEN dans Render (étape 2).", "bad"],
-  invite: ["Le robot n'est dans aucun serveur : ajoutez-le à votre serveur (étape 3), puis recommencez.", "bad"],
+  invite: ["Le robot n'est dans aucun serveur : ajoutez-le à votre serveur (étape 4), puis recommencez.", "bad"],
   plusieurs: ["Le robot est dans plusieurs serveurs : retirez-le de ceux qui ne servent pas au tournoi, puis recommencez.", "bad"],
-  droits: ["Discord refuse : le robot n'a pas les droits demandés. Ajoutez-le à nouveau avec le lien de l'étape 3.", "bad"],
+  droits: ["Le robot n'a pas tous les droits nécessaires : ajoutez-le à nouveau avec le lien de l'étape 4 (sans le retirer), puis recommencez.", "bad"],
   superadmin: ["Réservé au superadmin.", "bad"],
   erreur: ["Discord n'a pas répondu comme prévu : réessayez dans quelques minutes.", "bad"],
+  sync_ok: ["Synchronisation terminée.", "good"],
+  sync_occupe: ["Une synchronisation est déjà en cours : réessayez dans une minute.", "bad"],
+  sync_erreur: ["Synchronisation terminée avec des erreurs : voir ci-dessous.", "bad"],
+  sync_refuse: ["Synchronisation refusée.", "bad"],
+  sync_jeton: ["Jeton du robot absent : variable DISCORD_BOT_TOKEN dans Render.", "bad"],
 };
 const LABEL: Record<string, string> = { annonces: "#annonces", matchs: "#matchs", resultats: "#résultats", organisation: "#organisation (privé)" };
 
@@ -30,14 +38,16 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
   const linked = !!s && s.channels.length > 0;
   const superadmin = !!viewer?.isSuperadmin;
   const token = !!discordToken();
-  const app = token ? await discord<{ id: string }>("/oauth2/applications/@me").catch(() => null) : null;
+  const secret = !!process.env.DISCORD_CLIENT_SECRET;
+  const site = ((await supabase.rpc("admin_site_config")).data as { site_url: string | null } | null)?.site_url ?? null;
+  const app = token ? await discordApp().catch(() => null) : null;
   const invite = app && `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot&permissions=${INVITE_PERMISSIONS}`;
 
   return (
     <>
       <PageHeader eyebrow="Administration" title="Discord">
-        Le site publie seul dans votre serveur Discord : annonces et étapes du tournoi, date et début des matchs, résultats confirmés.
-        Les alertes de l&apos;administration vont dans un salon privé. Jamais de nom réel, de litige ni de résultat non confirmé dans les salons publics.
+        Le site construit et tient à jour votre serveur Discord : rôles, salons d&apos;équipe, accueil, communauté, aide et diffusion ;
+        il y publie annonces, matchs et résultats confirmés, et les alertes de l&apos;administration dans un salon privé. Jamais de nom réel, de litige ni de résultat non confirmé dans les salons publics.
       </PageHeader>
       <div className="grid gap-6">
         {code && <Notice tone={code[1]}>{code[0]}</Notice>}
@@ -49,15 +59,41 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
             {linked ? (
               <>
                 <p className="mb-4 flex flex-wrap gap-2 text-sm">{s.channels.map((c) => <Badge key={c} tone="steel">{LABEL[c] ?? c}</Badge>)}</p>
+                <dl className="mb-5 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+                  <dt className="text-dim">Joueurs liés</dt><dd>{s.linked}</dd>
+                  <dt className="text-dim">Équipes sur Discord</dt><dd>{s.teams}</dd>
+                  <dt className="text-dim">Dernière synchronisation</dt>
+                  <dd>{s.sync_at ? formatDateTime(s.sync_at) : "jamais"}{s.dirty && <Badge className="ml-2">Changement en attente</Badge>}</dd>
+                </dl>
+                {s.sync_error && <div className="mb-5"><Notice tone="bad">Dernière synchronisation : {s.sync_error}</Notice></div>}
                 <div className="flex flex-wrap gap-3">
+                  <form method="post" action="/api/discord/sync"><Button type="submit" variant="glass">Synchroniser maintenant</Button></form>
                   <RpcButton fn="admin_discord_test" args={{}} label="Envoyer un essai" success="Message d'essai envoyé dans #organisation." />
                   {superadmin && <RpcButton fn="admin_discord_save" args={{ p: null }} label="Délier" variant="danger"
                     confirm="Délier Discord ? Le site ne publiera plus rien. Les salons restent dans votre serveur." success="Discord délié." />}
                 </div>
               </>
-            ) : <p className="text-sm text-dim">Suivez les étapes ci-dessous : le site crée lui-même les salons et s&apos;y relie.</p>}
+            ) : <p className="text-sm text-dim">Suivez les étapes ci-dessous : le site construit lui-même le serveur et s&apos;y relie.</p>}
           </Glass>
         )}
+
+        <Glass className="p-6 md:p-8">
+          <details>
+            <summary className="cursor-pointer text-lg font-semibold">Ce que le robot crée et tient à jour</summary>
+            <ul className="mt-4 grid gap-2 text-sm text-dim">
+              <li><span className="text-ink">Rôles</span> : Organisation (administrateurs du site), Caster (à donner à la main), Capitaine, Joueur, et un rôle par équipe.</li>
+              <li><span className="text-ink">📌 Accueil</span> : #bienvenue (le site, comment lier son compte, les salons) et #règlement (repris du site, refait à chaque nouvelle version).</li>
+              <li><span className="text-ink">🏆 Tournoi CS2</span> : #annonces, #matchs, #résultats, en lecture seule, publiés par le site.</li>
+              <li><span className="text-ink">💬 Communauté</span> : #général, #recherche-joueurs, #clips-et-highlights, vocaux Salon 1 et Salon 2.</li>
+              <li><span className="text-ink">🎙️ Diffusion</span> : #stream (casters) et vocal Plateau cast (casters et organisation).</li>
+              <li><span className="text-ink">🛟 Aide</span> : #aide avec le bouton « Ouvrir un ticket » : salon privé entre le membre et l&apos;organisation, dans 🎫 Tickets.</li>
+              <li><span className="text-ink">👥 Équipes</span> : pour chaque équipe active, un salon texte et un vocal privés (l&apos;équipe et l&apos;organisation). Équipe qui ne joue plus : texte archivé dans 🗄️ Archives, vocal et rôle supprimés.</li>
+              <li><span className="text-ink">🛡️ Organisation</span> : #organisation (alertes du site) et un vocal, privés.</li>
+              <li><span className="text-ink">Joueurs liés</span> : rôles et pseudo « Pseudo [Équipe] » mis à jour seuls après chaque changement sur le site (effectif, inscription, nom d&apos;équipe, rôle). Jamais le nom réel.</li>
+              <li>Ce que vous ajoutez à la main (autres salons, rôles, permissions) est gardé. Un salon du robot supprimé est recréé à la synchronisation suivante.</li>
+            </ul>
+          </details>
+        </Glass>
 
         <Glass className="p-6 md:p-8">
           <details open={!linked}>
@@ -73,25 +109,36 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
                   Sur <a className="text-charge" href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">discord.com/developers/applications</a> :
                   « New Application » (nom : Tournoi CS2), onglet « Bot », « Reset Token », copiez le jeton. Dans Render, service du site,
                   « Environment » : ajoutez la variable <code>DISCORD_BOT_TOKEN</code> avec ce jeton, puis enregistrez (le site redémarre).
-                  Ne collez ce jeton nulle part ailleurs.
                 </p>
               </li>
               <li>
-                <p className="font-semibold">3. Ajouter le robot au serveur</p>
+                <p className="font-semibold">3. Permettre aux joueurs de lier leur compte {secret ? <Badge tone="good">Secret présent</Badge> : <Badge>Secret absent</Badge>}</p>
+                <p className="text-dim">
+                  Même application, onglet « OAuth2 » : « Reset Secret », copiez-le dans Render sous <code>DISCORD_CLIENT_SECRET</code>. Dans « Redirects »,
+                  ajoutez exactement <code className="select-all text-ink">{site ? `${site}/api/discord/retour` : "(réglez d'abord l'adresse du site : Réglages → Site)"}</code> puis « Save Changes ».
+                </p>
+              </li>
+              <li>
+                <p className="font-semibold">4. Ajouter le robot au serveur</p>
                 {invite ? (
                   <p><a className="text-charge" href={invite} target="_blank" rel="noreferrer">Ajouter le robot à mon serveur Discord</a>
-                    <span className="text-dim"> : choisissez votre serveur, gardez les droits proposés (gérer les salons, voir, écrire, gérer les webhooks).</span></p>
+                    <span className="text-dim"> : choisissez votre serveur et gardez les droits proposés (salons, rôles, pseudos, webhooks, vocal ; pas d&apos;administrateur).
+                    Déjà ajouté avec moins de droits : refaites-le simplement.</span></p>
                 ) : <p className="text-dim">{token ? "Discord refuse le jeton : vérifiez-le (étape 2)." : "Disponible une fois le jeton enregistré (étape 2)."}</p>}
               </li>
               <li>
-                <p className="font-semibold">4. Configurer le serveur</p>
-                <p className="mb-3 text-dim">
-                  Crée la catégorie « Tournoi CS2 » et les salons #annonces, #matchs, #résultats (lecture seule pour les membres) et
-                  #organisation (invisible des membres : donnez-y accès aux organisateurs dans Discord). Les salons qui existent déjà sont réutilisés.
-                </p>
+                <p className="font-semibold">5. Configurer le serveur</p>
+                <p className="mb-3 text-dim">Le robot construit tout le serveur (voir « Ce que le robot crée »). Relançable sans rien dupliquer.</p>
                 {superadmin ? (
                   <form method="post" action="/api/discord/configurer"><Button type="submit" disabled={!token}>Configurer le serveur</Button></form>
                 ) : <p className="text-dim">Réservé au superadmin.</p>}
+              </li>
+              <li>
+                <p className="font-semibold">6. Dans Discord</p>
+                <p className="text-dim">
+                  Liez vous-même votre compte (profil du site) : vous recevez le rôle Organisation. Donnez le rôle Caster aux commentateurs.
+                  Le propriétaire du serveur garde son pseudo (Discord interdit au robot de le changer).
+                </p>
               </li>
             </ol>
           </details>

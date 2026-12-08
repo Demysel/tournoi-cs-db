@@ -1,12 +1,13 @@
 // Discord : publications du site (annonces, matchs, résultats confirmés, étapes, alertes de l'administration),
 // réglage des webhooks (superadmin) et état sans adresse secrète. Webhooks locaux fictifs : aucun envoi réel.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bo1, closeSql, drawAndLaunch, ko, makeAgency, makeOpenTournament, makeUser, matchesOf, ok, registerTeams, sql, uid, type User } from "./helpers";
+import { anon, bo1, closeSql, drawAndLaunch, ko, makeAgency, makeOpenTournament, makeUser, matchesOf, ok, registerTeams, sql, uid, type User } from "./helpers";
 
 let admin: User;
 let superadmin: User;
 let agency: string;
 let before: unknown;
+const GUILD = "900000000000000001";
 const HOOK = (n: number) => `http://127.0.0.1:9/api/webhooks/${n}/essai`; // port fermé : pg_net échoue sans rien envoyer
 
 beforeAll(async () => {
@@ -15,7 +16,7 @@ beforeAll(async () => {
   agency = await makeAgency(admin);
   before = (await sql<{ d: unknown }>("select discord d from private.app_config"))[0].d;
   // Écrit directement (la validation n'accepte que discord.com) : d'autres fichiers de tests tournent en parallèle.
-  await sql("update private.app_config set discord = $1", [{ annonces: HOOK(1), matchs: HOOK(2), resultats: HOOK(3), organisation: HOOK(4) }]);
+  await sql("update private.app_config set discord = $1", [{ guild: GUILD, annonces: HOOK(1), matchs: HOOK(2), resultats: HOOK(3), organisation: HOOK(4) }]);
 });
 afterAll(async () => {
   await sql("update private.app_config set discord = $1", [before]);
@@ -91,5 +92,98 @@ describe("Discord", () => {
     const [log] = await sql<{ details: unknown }>("select details from public.audit_logs where action = 'site.discord' and actor_id = $1", [superadmin.id]);
     expect(JSON.stringify(log.details)).not.toContain("abc_DEF");
     await sql("update private.app_config set discord = $1", [current]); // remis pour les autres tests
+  });
+});
+
+/** Réponse simulée de Discord à « à qui appartient ce jeton ? » (la vraie requête ne part pas d'ici). */
+async function discordSays(state: string, status: number, content: string) {
+  const [{ id }] = await sql<{ id: number }>("insert into net._http_response (id, status_code, content, created) values (-floor(random() * 1e12)::bigint - 1, $1, $2, now()) returning id", [status, content]);
+  await sql("update private.discord_links set request_id = $1 where state = $2", [id, state]);
+}
+const fakeId = () => `1${String(Math.floor(Math.random() * 1e17)).padStart(17, "0")}`;
+async function link(u: User, id = fakeId()) {
+  const { state } = await ok<{ state: string }>(u.db, "discord_link_begin");
+  expect(await ok(u.db, "discord_link_check", { p_state: state, p_token: "jeton-acces-essai" })).toBeNull();
+  await discordSays(state, 200, JSON.stringify({ id, username: "essai_discord" }));
+  return { state, id, result: await ok<string>(u.db, "discord_link_finish", { p_state: state }) };
+}
+
+describe("Discord : liaison des comptes et synchronisation", () => {
+  let siteBefore: string | null;
+  beforeAll(async () => {
+    siteBefore = (await sql<{ s: string | null }>("select site_url s from private.app_config"))[0].s;
+    await sql("update private.app_config set site_url = 'https://tournoi.example.test', discord_sync_started = null");
+  });
+  afterAll(async () => { await sql("update private.app_config set site_url = $1, discord_sync_started = null, discord_dirty = null", [siteBefore]); });
+
+  it("liaison : confirmée par Discord, compte déjà pris refusé, jeton refusé, déliaison ; journal", async () => {
+    const p = await makeUser();
+    const { id, result } = await link(p);
+    expect(result).toBe("ok");
+    expect((await sql("select discord_id, discord_name from public.profile_private where id = $1", [p.id]))[0]).toEqual({ discord_id: id, discord_name: "essai_discord" });
+    expect(await sql("select 1 from public.audit_logs where action = 'player.discord_link' and entity_id = $1", [p.id])).toHaveLength(1);
+
+    const other = await makeUser();
+    expect((await link(other, id)).result).toBe("pris");
+    const { state } = await ok<{ state: string }>(other.db, "discord_link_begin");
+    expect(await ok(p.db, "discord_link_check", { p_state: state, p_token: "jeton-acces-essai" })).toBe("expire"); // jeton d'un autre joueur
+    await ok(other.db, "discord_link_check", { p_state: state, p_token: "jeton-acces-essai" });
+    expect(await ok(other.db, "discord_link_finish", { p_state: state })).toBe("attente");
+    await discordSays(state, 401, '{"message": "401: Unauthorized"}');
+    expect(await ok(other.db, "discord_link_finish", { p_state: state })).toBe("refuse");
+    expect(await ko(anon(), "discord_link_begin")).toBeTruthy();
+
+    await ok(p.db, "discord_unlink");
+    expect((await sql("select discord_id from public.profile_private where id = $1", [p.id]))[0].discord_id).toBeNull();
+  });
+
+  it("état voulu : jeton ou administrateur seulement ; équipes actives, rôles et pseudo ; une synchronisation à la fois ; joueur délié à nettoyer", async () => {
+    const t = await makeOpenTournament(admin);
+    const [team] = await registerTeams(admin, t, agency, 2);
+    const cap = team.captain;
+    const { id } = await link(cap);
+    const [{ token, dirty }] = await sql<{ token: string; dirty: string | null }>("select discord_sync_token token, discord_dirty dirty from private.app_config");
+    expect(dirty).not.toBeNull(); // liaison = changement à reporter
+
+    expect(await ok(anon(), "discord_sync_state", { p_token: null })).toBeNull();
+    expect(await ok(anon(), "discord_sync_state", { p_token: "0".repeat(64) })).toBeNull();
+    expect(await ok(cap.db, "discord_sync_state", { p_token: null })).toBeNull();
+    type St = { guild: string; dirty: string; teams: { id: string; name: string }[]; members: { p: string; d: string; nick: string; captain: boolean; teams: string[] }[]; gone: { p: string }[] };
+    const st = await ok<St>(anon(), "discord_sync_state", { p_token: token });
+    expect(st.guild).toBe(GUILD);
+    const [{ name, steam_name }] = await sql<{ name: string; steam_name: string }>("select t.name, p.steam_name from public.teams t, public.profiles p where t.id = $1 and p.id = $2", [team.teamId, cap.id]);
+    expect(st.teams).toContainEqual({ id: team.teamId, name });
+    expect(st.members.find((m) => m.p === cap.id)).toMatchObject({ d: id, captain: true, teams: [team.teamId], nick: `${steam_name} [${name}]`.length <= 32 ? `${steam_name} [${name}]` : expect.stringMatching(/ \[.+\]$/) });
+    expect(await ok(admin.db, "discord_sync_state", { p_token: null })).toEqual({ busy: true }); // déjà en cours
+
+    // Enregistrement : objets gardés, changement soldé, verrou levé ; rôles du joueur prévus pour sa prochaine liaison.
+    await ok(anon(), "discord_sync_save", { p_token: token, p_objects: { "role:joueur": { id: "500000000000000001" }, [`role:team:${team.teamId}`]: { id: "500000000000000002" } },
+      p_members: [{ p: cap.id, d: id }], p_dirty: st.dirty, p_error: null });
+    expect((await sql("select discord_dirty, discord_sync_started from private.app_config"))[0]).toEqual({ discord_dirty: null, discord_sync_started: null });
+    const plan = await ok<{ guild: string; discord_id: string; roles: string[]; managed: string[] }>(cap.db, "discord_member_plan");
+    expect(plan).toMatchObject({ guild: GUILD, discord_id: id });
+    expect(plan.roles.sort()).toEqual(["500000000000000001", "500000000000000002"]);
+
+    // Renommer l'équipe : changement à reporter ; délier : le joueur passe dans « à nettoyer ».
+    await sql("update public.teams set name = $1 where id = $2", [`Renommée ${uid()}`, team.teamId]);
+    expect((await sql<{ d: string | null }>("select discord_dirty d from private.app_config"))[0].d).not.toBeNull();
+    await ok(cap.db, "discord_unlink");
+    const st2 = await ok<St>(admin.db, "discord_sync_state", { p_token: null });
+    expect(st2.gone).toContainEqual({ p: cap.id, d: id });
+    expect(st2.members.some((m) => m.p === cap.id)).toBe(false);
+    await ok(admin.db, "discord_sync_save", { p_token: null, p_objects: null, p_members: null, p_dirty: null, p_error: "essai d'erreur" });
+    expect((await sql("select discord_sync_error e, discord_dirty is not null d from private.app_config"))[0]).toEqual({ e: "essai d'erreur", d: true });
+    expect(await ko(cap.db, "discord_sync_save", { p_token: null, p_objects: {}, p_members: [], p_dirty: null, p_error: null })).toMatch(/refusé/);
+  });
+
+  it("tâche planifiée : appelle la synchronisation du site après un changement, pas plus d'une fois toutes les 2 minutes", async () => {
+    await sql("update private.app_config set discord_dirty = now(), discord_sync_sent = null, discord_sync_started = null");
+    await sql("select private.discord_cron()");
+    await sql("select private.discord_cron()");
+    const sent = await sql<{ url: string }>("select url from net.http_request_queue where url = 'https://tournoi.example.test/api/discord/sync'");
+    const [{ s }] = await sql<{ s: string | null }>("select discord_sync_sent s from private.app_config");
+    expect(s).not.toBeNull();
+    expect(sent.length).toBeLessThanOrEqual(1); // déjà parti ou en file : une seule fois
+    await sql("update private.app_config set discord_dirty = null");
   });
 });

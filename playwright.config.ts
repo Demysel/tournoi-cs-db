@@ -22,5 +22,5 @@ export default defineConfig({
   // DatHost : faux service local (tests/e2e/serveurs.spec.ts), identifiants fictifs.
   webServer: { command: "npm run start", url: "http://localhost:3000", reuseExistingServer: true, timeout: 60_000,
     env: { DATHOST_API_URL: "http://localhost:4010", DATHOST_EMAIL: "organisation@example.test", DATHOST_PASSWORD: "essai-local",
-      DISCORD_API_URL: "http://localhost:4011/api/v10", DISCORD_BOT_TOKEN: "jeton-essai" } }, // faux Discord : tests/e2e/discord.spec.ts
+      DISCORD_API_URL: "http://localhost:4011/api/v10", DISCORD_BOT_TOKEN: "jeton-essai", DISCORD_CLIENT_SECRET: "secret-essai" } }, // faux Discord : tests/e2e/discord.spec.ts
 });

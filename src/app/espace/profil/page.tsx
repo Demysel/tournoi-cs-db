@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NewPasswordForm } from "@/components/auth-forms";
 import { DeleteAccount, SignOutButtons } from "@/components/espace";
-import { RpcForm } from "@/components/rpc";
+import { RpcButton, RpcForm } from "@/components/rpc";
 import { Glass, Notice, PageHeader, buttonClass } from "@/components/ui";
 import { agencyOptions, getAgencies, requireViewer } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -19,8 +19,24 @@ const STEAM: Record<string, [string, "good" | "bad"]> = {
   site: ["Liaison Steam indisponible pour l'instant : l'organisation doit régler l'adresse du site.", "bad"],
 };
 
+// Résultat de la liaison Discord (codes renvoyés par /api/discord/retour).
+const DISCORD: Record<string, [string, "good" | "bad"]> = {
+  ok: ["Compte Discord lié : vous avez rejoint le serveur du tournoi avec le rôle de votre équipe et votre pseudo du site.", "good"],
+  ok_sans_serveur: ["Compte Discord lié. L'ajout au serveur n'a pas abouti : réessayez « Lier mon compte Discord » dans quelques minutes.", "good"],
+  annule: ["Liaison Discord annulée.", "bad"],
+  refuse: ["Discord n'a pas confirmé la connexion : recommencez.", "bad"],
+  expire: ["Lien expiré ou déjà utilisé : recommencez.", "bad"],
+  muet: ["Discord ne répond pas pour l'instant : réessayez dans quelques minutes.", "bad"],
+  pris: ["Ce compte Discord est déjà lié à un autre joueur : contactez l'organisation.", "bad"],
+  invalide: ["Réponse de Discord incorrecte : recommencez.", "bad"],
+  indisponible: ["Liaison Discord indisponible pour l'instant : l'organisation n'a pas encore relié le serveur Discord.", "bad"],
+};
+
 export default async function ProfilPage({ searchParams }: PageProps<"/espace/profil">) {
-  const steam = STEAM[String((await searchParams).steam ?? "")];
+  const sp = await searchParams;
+  const steam = STEAM[String(sp.steam ?? "")];
+  const discordMsg = DISCORD[String(sp.discord ?? "")];
+  const discordOn = !!process.env.DISCORD_BOT_TOKEN && !!process.env.DISCORD_CLIENT_SECRET;
   const v = await requireViewer("/espace/profil");
   const supabase = await createClient();
   const [agencies, { data: priv }, { data: claims }] = await Promise.all([
@@ -45,6 +61,25 @@ export default async function ProfilPage({ searchParams }: PageProps<"/espace/pr
             {priv?.steam_verified_at ? "Lier un autre compte Steam" : "Lier mon compte Steam"}
           </a>
         </Glass>
+        {(discordOn || priv?.discord_id || discordMsg) && (
+          <Glass className="p-6 md:p-8 lg:col-span-2">
+            <h2 className="mb-1 text-lg font-semibold">Compte Discord</h2>
+            <p className="mb-5 text-sm text-dim">
+              {priv?.discord_id
+                ? <>Lié au compte Discord <span className="text-ink">{priv.discord_name}</span> : rôle de votre équipe, accès à ses salons privés et pseudo du site sur le serveur du tournoi.</>
+                : "Connectez-vous à Discord : vous rejoignez le serveur du tournoi avec le rôle de votre équipe, l'accès à ses salons privés (texte et vocal) et votre pseudo du site. Le site ne lit que votre identifiant Discord."}
+            </p>
+            {discordMsg && <div className="mb-5"><Notice tone={discordMsg[1]}>{discordMsg[0]}</Notice></div>}
+            <div className="flex flex-wrap gap-3">
+              {discordOn && <a href="/api/discord/lier" className={buttonClass(priv?.discord_id ? "glass" : "primary")}>
+                {priv?.discord_id ? "Lier un autre compte Discord" : "Lier mon compte Discord"}
+              </a>}
+              {priv?.discord_id && <RpcButton fn="discord_unlink" args={{}} label="Délier" variant="ghost"
+                confirm="Délier votre compte Discord ? Vous gardez votre place sur le serveur, mais perdez les rôles et salons de votre équipe."
+                success="Compte Discord délié : vos rôles seront retirés dans quelques minutes." />}
+            </div>
+          </Glass>
+        )}
         <Glass className="p-6 md:p-8 lg:col-span-2">
           <h2 className="mb-1 text-lg font-semibold">Mes informations</h2>
           <p className="mb-6 text-sm text-dim">Le pseudo Steam et l&apos;agence sont publics ; nom, prénom, SteamID64 et lien Steam ne sont visibles que par vos coéquipiers et l&apos;organisation.</p>
