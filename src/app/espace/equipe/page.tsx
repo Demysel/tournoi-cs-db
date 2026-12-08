@@ -111,7 +111,7 @@ export default async function MonEquipePage() {
                   <li key={p.profile_id} className="flex flex-wrap items-center gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 font-medium">{p.steam_name}{isCap && <Crown className="size-4 text-charge" aria-label="Capitaine" />}{p.profile_id === v.userId && <span className="text-xs text-dim">(vous)</span>}</p>
-                      <p className="text-sm text-dim">{id ? `${id.first_name} ${id.last_name}` : ""}{id?.steam_id64 ? ` · ${id.steam_id64}` : ""}</p>
+                      <p className="text-sm text-dim">{id ? `${id.first_name} ${id.last_name}` : ""}</p>
                     </div>
                     {suspended.has(p.profile_id) && <Badge tone="bad">Suspendu</Badge>}
                     <Badge tone={p.role === "starter" ? "steel" : "muted"}>{p.role === "starter" ? "Titulaire" : "Remplaçant"}</Badge>
@@ -141,8 +141,9 @@ export default async function MonEquipePage() {
 
           {captain && locked && (
             <Glass className="p-6 md:p-8">
-              <h2 className="mb-2 text-lg font-semibold">Demander un changement d&apos;effectif</h2>
-              <p className="mb-5 text-sm text-dim">Ajout ou retrait d&apos;un joueur, passage titulaire ou remplaçant. L&apos;organisation répond ici et par notification.</p>
+              <details>
+              <summary className="cursor-pointer text-lg font-semibold">Demander un changement d&apos;effectif</summary>
+              <p className="mb-5 mt-2 text-sm text-dim">Ajout ou retrait d&apos;un joueur, passage titulaire ou remplaçant. L&apos;organisation répond ici et par notification.</p>
               <RpcForm fn="request_roster_change" submit="Envoyer la demande" success="Demande envoyée à l'organisation." fixed={{ p_team: team.id }}
                 fields={[
                   { name: "p_action", label: "Demande", type: "select", required: true, options: Object.entries(REQUEST).map(([value, label]) => ({ value, label })) },
@@ -151,6 +152,7 @@ export default async function MonEquipePage() {
                       ...(others ?? []).filter((p) => !inEdition.has(p.id)).map((p) => ({ value: p.id as string, label: `${p.steam_name} (sans équipe)` }))] },
                   { name: "p_reason", label: "Motif", type: "textarea", required: true, placeholder: "5 caractères minimum" },
                 ]} />
+              </details>
             </Glass>
           )}
 

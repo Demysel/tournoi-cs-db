@@ -120,7 +120,7 @@ export async function getMatches(tournamentId: string): Promise<Match[]> {
 }
 
 /** Prochain moment clé à afficher dans le minuteur. */
-export function nextMilestone(t: Tournament, matches: Match[] = []): { at: string; label: string } | null {
+export function nextMilestone(t: Tournament, matches: Match[] = []): { at: string; label: string; match?: Match } | null {
   const now = Date.now();
   const future = (iso: string | null) => iso && new Date(iso).getTime() > now;
   if (t.status === "upcoming" && future(t.registration_opens_at)) return { at: t.registration_opens_at!, label: "Ouverture des inscriptions" };
@@ -129,7 +129,7 @@ export function nextMilestone(t: Tournament, matches: Match[] = []): { at: strin
     return { at: t.starts_at!, label: "Coup d'envoi du tournoi" };
   if (t.status === "in_progress") {
     const next = matches.filter((m) => m.status === "scheduled" && future(m.scheduled_at)).sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
-    if (next) return { at: next.scheduled_at!, label: "Prochain match" };
+    if (next) return { at: next.scheduled_at!, label: "Prochain match", match: next };
   }
   return null;
 }

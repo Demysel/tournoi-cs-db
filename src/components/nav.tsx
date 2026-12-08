@@ -80,7 +80,7 @@ export function Nav({ me }: { me: Me }) {
                 <Link href="/espace/notifications" aria-label={`Notifications${me.unread ? ` (${me.unread} non lues)` : ""}`} className="relative grid size-10 place-items-center rounded-full text-dim hover:bg-white/5 hover:text-ink">
                   <Bell className="size-5" />
                   {me.unread > 0 && (
-                    <span className="tabular absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-charge px-1 text-[10px] font-bold text-black">{me.unread > 9 ? "9+" : me.unread}</span>
+                    <span className="tabular absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-charge px-1 text-[10px] font-bold text-black">{me.unread > 99 ? "99+" : me.unread}</span>
                   )}
                 </Link>
                 <Link href="/espace" aria-label="Mon espace" className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-charge/40 to-steel/40 text-sm font-semibold ring-1 ring-white/20">

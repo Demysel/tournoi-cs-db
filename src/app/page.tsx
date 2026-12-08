@@ -58,7 +58,7 @@ export default async function Home() {
         </div>
         <Glass className="p-6 md:p-8">
           {milestone ? (
-            <Countdown target={milestone.at} label={milestone.label} />
+            <Countdown target={milestone.at} label={milestone.match ? `${milestone.label} · ${teams.get(milestone.match.team_a_id ?? "")?.name ?? "à définir"} – ${teams.get(milestone.match.team_b_id ?? "")?.name ?? "à définir"}` : milestone.label} />
           ) : champion ? (
             <div className="flex items-center gap-4">
               <TeamMark name={champion.name} logo={champion.logo_url} side="a" size={64} />
