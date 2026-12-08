@@ -240,6 +240,7 @@ describe("veto BO3 et BO5", () => {
       const acts = await actions(veto);
       const chosen = acts.filter((a) => a.kind === "pick" || a.kind === "decider");
       expect(chosen.map((a) => a.kind)).toEqual([...Array(picks).fill("pick"), "decider"]);
+      expect(new Set(chosen.map((a) => a.map)).size).toBe(picks + 1); // jamais deux fois la même carte
       for (const p of acts.filter((a) => a.kind === "pick")) {
         const side = acts.find((a) => a.kind === "side" && a.map === p.map)!;
         expect(side.team_id).not.toBe(p.team_id); // l'adversaire de l'équipe qui choisit la carte choisit son côté

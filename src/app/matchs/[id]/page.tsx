@@ -177,6 +177,14 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
       <Glass className="p-6 md:p-8">
         <h2 className="display mb-1 text-3xl">Planification</h2>
         <p className="mb-5 text-sm text-dim">{phaseDeadline ? `À jouer avant le ${formatDateTime(phaseDeadline)} (heure de Paris).` : "Heures de Paris."}</p>
+        {m.format !== "bo1" && (
+          <div className="mb-5">
+            <Notice tone="accent">
+              <strong>{m.format.toUpperCase()} : les {m.format === "bo3" ? "3" : "5"} cartes se jouent à la suite</strong>, à partir de l&apos;heure choisie, le même jour.
+              Prévoyez le temps de jouer tout le {m.format.toUpperCase()} : jusqu&apos;à {m.format === "bo3" ? "3" : "5"} cartes.
+            </Notice>
+          </div>
+        )}
         {proposals.length === 0 && <p className="mb-5 text-sm text-dim">Aucune proposition pour l&apos;instant.</p>}
         <ul className="mb-6 grid gap-2">
           {proposals.map((p) => {

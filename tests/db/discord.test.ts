@@ -113,9 +113,11 @@ describe("Discord", () => {
     expect(await posts(team(A), "⏰")).toEqual([expect.stringMatching(/^⏰ <@&500000000000000201> Votre match contre \*\*.+\*\* commence dans (19|20) min/)]);
     expect(await posts(team(B), "⏰")).toEqual([expect.stringMatching(/^⏰ Votre match contre/)]); // rôle inconnu : sans mention
     expect(await posts("matchs", "Votre match contre")).toEqual([]);
-    await sql("update public.matches set scheduled_at = now() + interval '25 minutes' where id = $1", [m.id]); // reprogrammé : nouveau rappel
+    expect(await posts(team(A), "prévoyez le temps")).toEqual([]); // BO1 : pas de mention du BO
+    await sql("update public.matches set format = 'bo3', scheduled_at = now() + interval '25 minutes' where id = $1", [m.id]); // reprogrammé : nouveau rappel
     await sql("select private.discord_cron()");
     expect(await posts(team(A), "⏰")).toHaveLength(2);
+    expect(await posts(team(A), "prévoyez le temps")).toEqual([expect.stringMatching(/\*\*BO3\*\* : les cartes s'enchaînent, prévoyez le temps de jouer tout le BO \(jusqu'à 3 cartes\)/)]);
     await sql("delete from private.discord_objects where key = $1", [`role:team:${A}`]);
 
     await sql("update public.matches set scheduled_at = now() - interval '1 minute' where id = $1", [m.id]);
