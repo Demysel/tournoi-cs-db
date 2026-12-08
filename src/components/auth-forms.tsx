@@ -125,9 +125,9 @@ export function SignupForm({ agencies }: { agencies: Agency[] }) {
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Pseudo Steam" hint="Affiché publiquement."><Input name="steam_name" required minLength={2} maxLength={32} /></Field>
-        <Field label="SteamID64 (facultatif)" hint="17 chiffres, ex. 7656119…"><Input name="steam_id64" inputMode="numeric" pattern="7656119[0-9]{10}" /></Field>
+        <Field label="SteamID64 (facultatif)" hint="Plus simple : laissez vide et liez votre compte Steam en un clic depuis votre profil, une fois connecté."><Input name="steam_id64" inputMode="numeric" pattern="7656119[0-9]{10}" /></Field>
       </div>
-      <Field label="Lien du profil Steam (facultatif)" hint="Nécessaire avec le SteamID64 pour inscrire une équipe ; vérifié à la main par l'organisation.">
+      <Field label="Lien du profil Steam (facultatif)" hint="Nécessaire avec le SteamID64 pour inscrire une équipe ; saisi à la main, il est vérifié par l'organisation.">
         <Input name="steam_profile_url" type="url" placeholder="https://steamcommunity.com/profiles/…" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">

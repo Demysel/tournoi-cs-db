@@ -29,7 +29,7 @@ export default async function AdminJoueursPage({ searchParams }: PageProps<"/adm
     <>
       <PrintBar edition={"Toutes les éditions"} document="Joueurs (document confidentiel)" />
       <PageHeader eyebrow="Administration" title="Joueurs">{all.length} comptes. Les données personnelles affichées ici sont réservées à l&apos;organisation.
-        La vérification Steam est manuelle (aucune connexion Steam automatique). Seul le super-administrateur nomme les administrateurs.</PageHeader>
+        Steam est vérifié seul quand le joueur lie son compte Steam (profil) ; un SteamID saisi à la main se vérifie ici. Seul le super-administrateur nomme les administrateurs.</PageHeader>
       {error && <p className="mb-4 text-bad">{error.message}</p>}
       <form className="mb-6 flex flex-wrap gap-2" action="/admin/joueurs">
         <input name="q" defaultValue={q} placeholder="Rechercher (pseudo, nom, e-mail)" aria-label="Rechercher un joueur" className={`${field} w-full max-w-md`} />
