@@ -35,6 +35,8 @@ export const discordApp = () => (app ??= discord<{ id: string; verify_key: strin
 export const P = {
   INVITE: 1, MANAGE_CHANNELS: 1 << 4, VIEW: 1 << 10, SEND: 1 << 11, EMBED: 1 << 14, ATTACH: 1 << 15, HISTORY: 1 << 16,
   CONNECT: 1 << 20, SPEAK: 1 << 21, MANAGE_NICKNAMES: 1 << 27, MANAGE_ROLES: 1 << 28, MANAGE_WEBHOOKS: 1 << 29,
+  // Fils publics, privés, messages dans les fils (bits 35, 36, 38) : au-delà de 32 bits, à additionner, jamais « | ».
+  THREADS: 2 ** 35 + 2 ** 36 + 2 ** 38,
 } as const;
 export const VIEW = P.VIEW, SEND = P.SEND, MANAGE_WEBHOOKS = P.MANAGE_WEBHOOKS;
 // Demandées à l'invitation du robot : tout ce que le site crée et règle, rien de plus (pas d'administrateur).

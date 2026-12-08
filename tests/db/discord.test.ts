@@ -80,6 +80,45 @@ describe("Discord", () => {
     expect(await posts("annonces", "🏆")).not.toEqual([]);
   });
 
+  it("salon d'équipe : date, début, veto et serveur prêt (connect) ; jamais les litiges ; adresse du webhook jamais renvoyée", async () => {
+    const t = await makeOpenTournament(admin);
+    const teams = await registerTeams(admin, t, agency, 2);
+    await drawAndLaunch(admin, t, [teams.map((x) => x.teamId)]);
+    const [m] = await matchesOf(t, "groups");
+    const [A, B] = [m.team_a_id!, m.team_b_id!];
+    await sql("insert into private.discord_objects (key, discord_id, data) values ($1, '500000000000000101', $3), ($2, '500000000000000102', $4)",
+      [`hook:team:${A}`, `hook:team:${B}`, { c: "1", url: HOOK(5) }, { c: "2", url: HOOK(6) }]);
+    const team = (id: string) => `hook:team:${id}`;
+
+    await ok(admin.db, "admin_set_match_schedule", { p_match: m.id, p_slot_local: future(5) });
+    expect(await posts(team(A), "📅")).toHaveLength(1);
+    expect(await posts(team(B), "📅")).toHaveLength(1);
+
+    await sql("select private.notify_team($1, true, 'dispute', 'Litige interne', 'à ne pas publier', '/x', $2)", [A, m.id]);
+    await sql("select private.notify_team($1, false, 'groups', 'Les poules sont publiées', 'Poule A', '/tournoi')", [A]);
+    expect(await posts(team(A), "Litige interne")).toEqual([]);
+    expect(await posts(team(A), "Les poules sont publiées")).toEqual([expect.stringContaining("Poule A")]);
+    expect(await sql("select 1 from public.notifications where team_id = $1 and title = 'Litige interne'", [A])).not.toEqual([]); // site inchangé
+
+    const [{ id: gs }] = await sql<{ id: string }>("insert into public.game_servers (label, host, port) values ('Essai', $1, 27015) returning id", [`srv-${uid().slice(0, 8)}.example.test`]);
+    await sql("insert into private.match_servers (match_id, server_id, loaded_at) values ($1, $2, now())", [m.id, gs]);
+    await sql("select private.notify_team($1, false, 'match_ready', 'Serveur prêt : rejoignez la partie', 'Le serveur attend', '/matchs/x', $2)", [B, m.id]);
+    expect(await posts(team(B), "Serveur prêt")).toEqual([expect.stringMatching(/\nConsole de CS2 : `connect srv-.+\.example\.test:27015`/)]);
+
+    await sql("update public.matches set scheduled_at = now() - interval '1 minute' where id = $1", [m.id]);
+    await sql("select private.discord_cron()");
+    expect(await posts(team(A), "le match commence")).toHaveLength(1);
+
+    // État de synchronisation : adresse retirée ; enregistrement sans adresse : adresse gardée.
+    await sql("update private.app_config set discord_sync_started = null");
+    const st = await ok<{ objects: Record<string, { id: string; data: Record<string, unknown> }> }>(admin.db, "discord_sync_state", { p_token: null });
+    expect(st.objects[team(A)]).toEqual({ id: "500000000000000101", data: { c: "1" } });
+    expect(JSON.stringify(st)).not.toContain("api/webhooks");
+    await ok(admin.db, "discord_sync_save", { p_token: null, p_objects: st.objects, p_members: null, p_dirty: null, p_error: null });
+    expect((await sql<{ u: string }>("select data ->> 'url' u from private.discord_objects where key = $1", [team(A)]))[0].u).toBe(HOOK(5));
+    await sql("delete from private.discord_objects where key like 'hook:team:%'");
+  });
+
   it("réglage : superadmin seulement, adresses Discord vérifiées, jamais renvoyées ni journalisées", async () => {
     const hook = "https://discord.com/api/webhooks/123456789/abc_DEF-123";
     expect(await ko(admin.db, "admin_discord_save", { p: { annonces: hook } })).toMatch(/superadmin|réservé|autoris/i);

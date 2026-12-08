@@ -47,6 +47,11 @@ describe("synchronisation Discord", () => {
     expect(ow.find((o) => o.id === f.guild)!.deny).toBe(String(1 << 10));
     expect(Number(ow.find((o) => o.id === roleId(f, "Les Fennecs"))!.allow) & (1 << 10)).toBeTruthy();
     expect(ow.some((o) => o.id === roleId(f, "Rail Team"))).toBe(false);
+    // Lecture seule : ni message ni fil de discussion pour @everyone.
+    expect((byName(f, "annonces").permission_overwrites as { id: string; deny: string }[]).find((o) => o.id === f.guild)!.deny).toBe("377957124096");
+    // Webhook du salon d'équipe : adresse rendue pour la base, une seule fois.
+    expect(r.objects[`hook:team:${T1}`]).toEqual({ id: expect.any(String), data: { c: fen.id, url: expect.stringMatching(/^https:\/\/discord\.com\/api\/webhooks\/\d+\/jeton\d+$/) } });
+    expect(f.webhooks.get(fen.id)).toHaveLength(1);
     // #organisation (existant) : l'organisation y a désormais accès.
     expect((byName(f, "organisation").permission_overwrites as { id: string }[]).some((o) => o.id === roleId(f, "Organisation"))).toBe(true);
 
@@ -81,6 +86,7 @@ describe("synchronisation Discord", () => {
     expect(f.channels.some((c) => c.name === "Rail Team")).toBe(false);
     expect(byName(f, "rail-team").parent_id).toBe(byName(f, "🗄️ Archives").id);
     expect(f.members.get(U2)).toEqual({ roles: [], nick: null });
+    expect(f.webhooks.get(fen.id)).toHaveLength(1); // jamais recréé tant que le salon reste le même
   });
 
   it("salon supprimé à la main : recréé ; beaucoup d'équipes : plusieurs catégories", async () => {

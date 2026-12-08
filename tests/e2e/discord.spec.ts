@@ -44,7 +44,7 @@ test("le superadmin construit le serveur en un clic ; un admin ne peut pas", asy
   await page.goto("/admin/discord");
   await expect(page.getByText(`${baseURL}/api/discord/retour`)).toBeVisible(); // adresse de retour à déclarer chez Discord
   await expect(page.getByRole("link", { name: "Ajouter le robot à mon serveur Discord" }))
-    .toHaveAttribute("href", "https://discord.com/oauth2/authorize?client_id=700000000000000001&scope=bot&permissions=942787601");
+    .toHaveAttribute("href", "https://discord.com/oauth2/authorize?client_id=700000000000000001&scope=bot&permissions=378899909649");
   await page.getByRole("button", { name: "Configurer le serveur" }).click();
   // Adresse du site en http (essai local) : boutons de ticket non branchés, tout le reste en place.
   await expect(page.getByText("Serveur Discord configuré. Les boutons de ticket")).toBeVisible();
@@ -53,7 +53,8 @@ test("le superadmin construit le serveur en un clic ; un admin ne peut pas", asy
   for (const n of ["bienvenue", "règlement", "annonces", "matchs", "résultats", "général", "aide", "stream", "organisation", "🎫 Tickets"]) {
     expect(fake.channels.some((c) => c.name === n), n).toBe(true);
   }
-  expect(fake.calls.filter((c) => c.method === "POST" && c.path.endsWith("/webhooks"))).toHaveLength(4);
+  const pub = ["annonces", "matchs", "résultats", "organisation"].map((n) => `/channels/${fake.channels.find((c) => c.name === n)!.id}/webhooks`);
+  expect(fake.calls.filter((c) => c.method === "POST" && pub.includes(c.path))).toHaveLength(4); // (plus un par salon d'équipe)
   expect(fake.calls.every((c) => !c.path.includes("/applications/@me") || c.method === "GET")).toBe(true);
   const [{ d }] = await sql<{ d: Record<string, string> }>("select discord d from private.app_config");
   expect(d).toMatchObject({ guild: fake.guild, organisation: expect.stringMatching(/^https:\/\/discord\.com\/api\/webhooks\/\d+\/jeton\d+$/) });

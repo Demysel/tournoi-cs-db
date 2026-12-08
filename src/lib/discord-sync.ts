@@ -60,7 +60,7 @@ export async function syncDiscord(s: SyncState, api: Api) {
     // 2. Salons : permissions voulues fusionnées avec celles déjà posées (rien d'ajouté à la main n'est retiré).
     const ow = (id: string, allow: number, deny = 0, type = 0): Overwrite => ({ id, type, allow: String(allow), deny: String(deny) });
     const bot = ow(me.id, P.VIEW | P.SEND | P.EMBED | P.HISTORY | P.CONNECT | P.MANAGE_WEBHOOKS, 0, 1);
-    const readOnly = [ow(g, 0, P.SEND), ow(orga, P.SEND), bot];
+    const readOnly = [ow(g, 0, P.SEND + P.THREADS), ow(orga, P.SEND), bot]; // ni message ni fil de discussion
     const hidden = (...allowed: string[]) => [ow(g, 0, P.VIEW), ...allowed.map((r) => ow(r, P.VIEW | P.SEND | P.HISTORY | P.CONNECT | P.SPEAK)), bot];
     const merge = (cur: Overwrite[] = [], want: Overwrite[]) => {
       const out = cur.filter((o) => !want.some((w) => w.id === o.id));
@@ -114,9 +114,17 @@ export async function syncDiscord(s: SyncState, api: Api) {
     for (const [i, t] of teams.entries()) {
       const parent = teamCats[Math.floor(i / TEAMS_PER_CATEGORY)];
       const perms = [...hidden(orga), ow(teamRole[t.id], P.VIEW | P.SEND | P.HISTORY | P.CONNECT | P.SPEAK | P.ATTACH | P.EMBED)];
-      await channel(`team:${t.id}:text`, slug(t.name), TEXT, parent, perms, `Salon privé de l'équipe ${t.name} (et de l'organisation).`);
+      const text = await channel(`team:${t.id}:text`, slug(t.name), TEXT, parent, perms, `Salon privé de l'équipe ${t.name} (et de l'organisation).`);
       await channel(`team:${t.id}:voice`, t.name, VOICE, parent, perms);
+      // Webhook du salon : la base y publie les infos de match de l'équipe. Adresse envoyée une fois, jamais relue ensuite.
+      // shortcut: un webhook supprimé à la main n'est pas recréé (envoi en erreur dans le journal), sauf si le salon change.
+      const hook = `hook:team:${t.id}`;
+      if (objects[hook]?.data?.c !== text) {
+        const h = await api<{ id: string; token: string }>(`/channels/${text}/webhooks`, { method: "POST", body: { name: "Tournoi CS2" } });
+        objects[hook] = { id: h.id, data: { c: text, url: `https://discord.com/api/webhooks/${h.id}/${h.token}` } };
+      }
     }
+    for (const key of Object.keys(objects).filter((k) => k.startsWith("hook:team:") && !activeTeams.has(k.slice(10)))) delete objects[key];
     await cat("cat:tickets", "🎫 Tickets", hidden(orga));
     const organisation = await cat("cat:organisation", "🛡️ Organisation", hidden(orga));
     await channel("ch:organisation", "organisation", TEXT, organisation, hidden(orga), "Alertes de l'administration du site (privé).");
