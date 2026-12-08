@@ -95,6 +95,18 @@ describe("synchronisation Discord", () => {
     expect(byName(f, "général")).toBeTruthy();
   });
 
+  it("propriétaire du serveur : pseudo refusé par Discord, rôles posés quand même, pas d'erreur (même rôles déjà bons)", async () => {
+    const f = new FakeDiscord();
+    f.owner = U1;
+    f.members.set(U1, { roles: [], nick: null });
+    const r = await syncDiscord(state(f), f.api);
+    expect(r.error).toBeNull();
+    expect(f.members.get(U1)!.roles).toContain(roleId(f, "Organisation"));
+    expect(f.members.get(U1)!.nick).toBeNull();
+    const again = await syncDiscord(state(f, { objects: r.objects }), f.api);
+    expect(again.error).toBeNull();
+  });
+
   it("erreur en cours de route : objets déjà créés gardés, liste des joueurs non remplacée", async () => {
     const f = new FakeDiscord();
     const api = f.api;

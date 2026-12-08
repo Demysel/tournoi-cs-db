@@ -9,6 +9,7 @@ export class FakeDiscord {
   bot = "800000000000000001";
   app = "700000000000000001";
   verifyKey = "0".repeat(64);
+  owner: string | null = null; // propriétaire du serveur : Discord refuse au robot de changer son pseudo
   interactionsUrl: string | null = null;
   roles: Obj[] = [{ id: this.guild, name: "@everyone", permissions: "0" }, { id: "600000000000000001", name: "Tournoi CS2", permissions: String(INVITE_PERMISSIONS), managed: true }];
   channels: Obj[] = [];
@@ -97,6 +98,7 @@ export class FakeDiscord {
         return ok({ user: { id: m[1] }, ...mb }, 201);
       }
       if (!mb) return nf;
+      if (method === "PATCH" && m[1] === this.owner && body && "nick" in body) return { status: 403, body: { message: "Missing Permissions", code: 50013 } };
       if (method === "PATCH") Object.assign(mb, body);
       return ok({ user: { id: m[1] }, ...mb });
     }

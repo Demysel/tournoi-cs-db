@@ -214,8 +214,8 @@ export async function syncDiscord(s: SyncState, api: Api) {
       if (sameRoles && (m.nick ?? null) === nick) return true;
       await api(`/guilds/${g}/members/${d}`, { method: "PATCH", body: { roles, nick } }).catch(async (e) => {
         // Propriétaire du serveur ou rôle au-dessus du robot : pseudo impossible à changer, les rôles restent appliqués.
-        if (!(e instanceof DiscordError && e.status === 403) || sameRoles) throw e;
-        await api(`/guilds/${g}/members/${d}`, { method: "PATCH", body: { roles } });
+        if (!(e instanceof DiscordError && e.status === 403)) throw e;
+        if (!sameRoles) await api(`/guilds/${g}/members/${d}`, { method: "PATCH", body: { roles } });
       });
       return true;
     };
