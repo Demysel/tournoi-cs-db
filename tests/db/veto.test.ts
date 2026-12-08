@@ -62,6 +62,25 @@ async function runVeto(veto: string, caps: Map<string, User>, side = "CT") {
 }
 
 describe("catalogue des cartes", () => {
+  it("image d'une carte : réservée à l'administration, adresse vérifiée, retirée par une adresse vide, journalisée", async () => {
+    const player = await makeUser();
+    const [name] = await makeMaps(1);
+    const id = await mapId(name);
+    const url = "https://exemple.supabase.co/storage/v1/object/public/map-images/x.png";
+    expect(await ko(player.db, "admin_set_map_image", { p_id: id, p_url: url })).toMatch(/administration/);
+    expect(await ko(admin.db, "admin_set_map_image", { p_id: id, p_url: "javascript:alert(1)" })).toMatch(/invalide/);
+    await ok(admin.db, "admin_set_map_image", { p_id: id, p_url: url });
+    expect((await sql<{ image_url: string }>("select image_url from public.maps where id = $1", [id]))[0].image_url).toBe(url);
+    await ok(admin.db, "admin_set_map_image", { p_id: id, p_url: " " });
+    expect((await sql<{ image_url: string | null }>("select image_url from public.maps where id = $1", [id]))[0].image_url).toBeNull();
+    expect(await count("public.audit_logs where entity_id = $1 and action = 'map.image'", [id])).toBe(2);
+    // dépôt dans le bucket : refusé à un joueur
+    const { error } = await player.db.storage.from("map-images").upload(`${id}/x.png`, new Blob(["x"], { type: "image/png" }), { contentType: "image/png" });
+    expect(error).not.toBeNull();
+    const { error: e2 } = await admin.db.storage.from("map-images").upload(`${id}/x.png`, new Blob(["x"], { type: "image/png" }), { contentType: "image/png", upsert: true });
+    expect(e2).toBeNull();
+  });
+
   it("réservé à l'administration, journalisé ; carte inconnue ou hors partie privée refusée dans un pool ; carte d'un pool non supprimable", async () => {
     const player = await makeUser();
     expect(await ko(player.db, "admin_save_map", { p_id: null, p_name: "Pirate", p_pm_available: true })).toMatch(/administration/);

@@ -61,7 +61,7 @@ describe("agences", () => {
       .toMatch(/désactivée/);
 
     // Le joueur et l'équipe déjà rattachés gardent l'agence et peuvent modifier le reste
-    await ok(p.db, "update_my_profile", { p_steam_name: "Garde", p_agency_id: id, p_first_name: "A", p_last_name: "B" });
+    await ok(p.db, "update_my_profile", { p_steam_name: `Garde-${uid()}`, p_agency_id: id, p_first_name: "A", p_last_name: "B" });
     await ok(team.captain.db, "update_team", { p_team: team.teamId, p_name: `Renommée ${uid()}`, p_tag: null, p_agency_id: id });
     const [pp] = await sql<{ agency_id: string }>("select agency_id from public.profiles where id = $1", [p.id]);
     expect(pp.agency_id).toBe(id);

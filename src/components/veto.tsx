@@ -1,19 +1,23 @@
 "use client";
-// Veto des cartes sur la page du match : tuiles stylisées (aucun visuel Valve), tour de jeu, côtés, validation, annulation.
+// Veto des cartes sur la page du match : tuiles avec l'image de la carte déposée par l'administration (sinon un dégradé),
+// tour de jeu, côtés, validation, annulation.
 // Les règles (tour, carte disponible, droits) sont vérifiées par la base ; la page se rafraîchit pendant le veto.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ImageUp, Trash2 } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { nextStep, plannedMaps, remainingMaps, type Veto, type VetoAction } from "@/lib/veto";
-import { Feedback, RpcButton, RpcForm, useRpc } from "./rpc";
+import { Feedback, RpcButton, RpcForm, friendly, useRpc } from "./rpc";
 import { Badge, Button, Notice, Textarea, cx } from "./ui";
 
 type TeamLite = { id: string; name: string };
 const STATUS: Record<Veto["status"], string> = { in_progress: "En cours", done: "À valider", validated: "Validé", cancelled: "Annulé" };
 const DOING = { ban: "bannir une carte", pick: "choisir une carte", side: "choisir son côté de départ", decider: "" } as const;
 
-export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, captain, admin, game, canStart, locked }: {
+export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, captain, admin, game, canStart, locked, images }: {
   matchId: string; vetoes: Veto[]; actions: VetoAction[]; teamA: TeamLite; teamB: TeamLite;
+  images: Record<string, string>; // nom de carte en minuscules → image du catalogue
   myTeam: string | null; captain: boolean; admin: boolean;
   game: number; // partie en cours (après d'éventuels matchs nuls)
   canStart: boolean; // veto activé, compétition lancée, match ouvert, pas de résultat pour cette partie
@@ -34,7 +38,7 @@ export function VetoPanel({ matchId, vetoes, actions, teamA, teamB, myTeam, capt
   return (
     <div className="grid gap-6">
       {current ? (
-        <Board veto={current} acts={acts(current)} teamA={teamA} name={name} myTeam={myTeam} iCaptain={iCaptain} admin={admin} locked={locked} />
+        <Board veto={current} acts={acts(current)} teamA={teamA} name={name} myTeam={myTeam} iCaptain={iCaptain} admin={admin} locked={locked} images={images} />
       ) : canStart && (iCaptain || admin) ? (
         <div className="grid gap-3">
           <p className="text-sm text-dim">
@@ -99,9 +103,9 @@ function line(a: VetoAction, name: (id: string | null) => string) {
 /** Teinte stable par nom de carte : les tuiles se distinguent sans reprendre de visuel du jeu. */
 const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
-function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked }: {
+function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked, images }: {
   veto: Veto; acts: VetoAction[]; teamA: TeamLite; name: (id: string | null) => string;
-  myTeam: string | null; iCaptain: boolean; admin: boolean; locked: boolean;
+  myTeam: string | null; iCaptain: boolean; admin: boolean; locked: boolean; images: Record<string, string>;
 }) {
   const { run, pending, state } = useRpc();
   const [sel, setSel] = useState<string | null>(null);
@@ -157,7 +161,10 @@ function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked }: {
                 aria-label={`${map} : ${!a ? (pickable ? "disponible, sélectionner" : "disponible") : a.kind === "ban" ? `bannie par ${name(a.team_id)}` : a.kind === "pick" ? `choisie par ${name(a.team_id)}` : "carte restante"}`}
                 className={cx("relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-2xl p-3 text-left transition duration-200", ring,
                   a?.kind === "ban" && "opacity-40 grayscale", pickable && "cursor-pointer hover:-translate-y-0.5 hover:ring-white/40")}
-                style={{ background: `repeating-radial-gradient(circle at 80% 20%, hsl(${hue(map)} 40% 22%) 0 2px, transparent 2px 14px), linear-gradient(150deg, hsl(${hue(map)} 35% 16%), #0d0f14)` }}>
+                style={images[map.toLowerCase()]
+                  // voile sombre en haut et en bas : textes lisibles sur n'importe quelle image
+                  ? { background: `linear-gradient(180deg, rgb(13 15 20 / .75), rgb(13 15 20 / .1) 40%, rgb(13 15 20 / .85)), center / cover no-repeat url("${images[map.toLowerCase()]}")` }
+                  : { background: `repeating-radial-gradient(circle at 80% 20%, hsl(${hue(map)} 40% 22%) 0 2px, transparent 2px 14px), linear-gradient(150deg, hsl(${hue(map)} 35% 16%), #0d0f14)` }}>
                 <span className="flex items-start justify-between gap-2 text-[10px] uppercase tracking-[0.2em]">
                   <span className={a ? (a.kind === "decider" ? "text-ink" : tc(a.team_id)) : "text-dim"}>
                     {!a ? "Disponible" : a.kind === "ban" ? "Bannie" : a.kind === "pick" ? "Choisie" : "Carte restante"}
@@ -257,5 +264,36 @@ function Board({ veto, acts, teamA, name, myTeam, iCaptain, admin, locked }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Admin → Cartes : image d'une carte (bucket public « map-images »), affichée dans les tuiles du veto. */
+export function MapImage({ map }: { map: { id: string; name: string; image_url: string | null } }) {
+  const { run, state, setState, pending } = useRpc();
+  const [busy, setBusy] = useState(false);
+  const save = (url: string | null, msg: string) => run("admin_set_map_image", { p_id: map.id, p_url: url }, msg);
+  async function upload(file: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setState({ error: "Format accepté : PNG, JPEG ou WebP." });
+    if (file.size > 1024 * 1024) return setState({ error: "Image trop lourde : 1 Mo au maximum." });
+    setBusy(true);
+    const db = supabaseBrowser();
+    const path = `${map.id}/image-${Date.now()}.${file.type.split("/")[1]}`;
+    const { error } = await db.storage.from("map-images").upload(path, file, { contentType: file.type });
+    if (error) { setBusy(false); return setState({ error: friendly(error.message) }); }
+    await save(db.storage.from("map-images").getPublicUrl(path).data.publicUrl, `Image de ${map.name} enregistrée.`);
+    setBusy(false);
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {map.image_url && <img src={map.image_url} alt={`Image de ${map.name}`} className="h-9 w-12 rounded-md object-cover" />}
+      <label className={cx("glass inline-flex h-9 cursor-pointer items-center gap-2 !rounded-full px-3 text-sm hover:bg-white/10", (busy || pending) && "pointer-events-none opacity-50")}>
+        <ImageUp className="size-4" /> {busy ? "Envoi…" : map.image_url ? "Changer l'image" : "Ajouter une image"}
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Image de ${map.name}`}
+          onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      </label>
+      {map.image_url && <Button variant="ghost" className="h-9 px-3" disabled={pending} onClick={() => save(null, `Image de ${map.name} retirée.`)}><Trash2 className="size-4" /> Retirer l&apos;image</Button>}
+      <Feedback state={state} />
+    </span>
   );
 }

@@ -34,6 +34,11 @@ test("veto BO1 par les deux capitaines, côté, validation et écart signalé", 
     await adm.getByRole("button", { name: "Ajouter la carte" }).click();
     await expect(adm.getByRole("group", { name: "Pool des poules" }).getByRole("checkbox", { name })).toBeVisible();
   }
+  // image de la première carte (bucket public « map-images ») : affichée dans sa tuile du veto
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await adm.getByLabel(`Image de ${pool[0]}`).setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: png });
+  await expect(adm.getByText(`Image de ${pool[0]} enregistrée.`)).toBeVisible();
+  await expect(adm.getByRole("img", { name: `Image de ${pool[0]}` })).toBeVisible();
   for (const name of pool) await adm.getByRole("group", { name: "Pool des poules" }).getByRole("checkbox", { name }).check();
   await adm.getByLabel("Veto des cartes activé").check();
   await adm.getByRole("button", { name: "Enregistrer le veto" }).click();
@@ -48,6 +53,8 @@ test("veto BO1 par les deux capitaines, côté, validation et écart signalé", 
   await pb.goto(`/matchs/${m.id}`);
   await expect(pb.getByText(`Au tour de ${nameA}`)).toBeVisible();
   await expect(pb.getByRole("button", { name: `${pool[0]} : disponible` })).toBeDisabled();
+  await expect(pb.getByRole("button", { name: `${pool[0]} : disponible` })).toHaveAttribute("style", /map-images/);
+  await expect(pb.getByRole("button", { name: `${pool[1]} : disponible` })).toHaveAttribute("style", /radial-gradient/);
 
   for (let i = 0; i < 6; i++) {
     const p = i % 2 ? pb : pa; // l'autre page se met à jour toute seule

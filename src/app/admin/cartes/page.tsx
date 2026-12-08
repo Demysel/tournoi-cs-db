@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader } from "@/components/ui";
+import { MapImage } from "@/components/veto";
 import { getTournament } from "@/lib/data";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Cartes et veto" };
 
-type MapRow = { id: string; name: string; pm_available: boolean; pm_checked_at: string | null; note: string };
+type MapRow = { id: string; name: string; pm_available: boolean; pm_checked_at: string | null; note: string; image_url: string | null };
 
 /** Catalogue des cartes (pool Premier coché à la main, alerte quand Valve annonce un changement) et réglages du veto de l'édition courante. */
 export default async function AdminCartesPage() {
@@ -97,7 +98,8 @@ export default async function AdminCartesPage() {
           <h2 className="mb-2 text-lg font-semibold">Catalogue des cartes</h2>
           <p className="mb-6 text-sm text-dim">
             Liste commune à toutes les éditions. Une carte sortie du pool Premier bloque l&apos;ouverture des nouveaux vetos
-            qui l&apos;utilisent, sans toucher aux vetos en cours. Historique dans le <Link href="/admin/journal?action=map" className="text-charge">journal</Link>.
+            qui l&apos;utilisent, sans toucher aux vetos en cours. L&apos;image d&apos;une carte (PNG, JPEG ou WebP, 1 Mo au maximum, format paysage)
+            remplace le dégradé de sa tuile dans le veto : utilisez une image que vous avez le droit de diffuser (votre propre capture du jeu par exemple). Historique dans le <Link href="/admin/journal?action=map" className="text-charge">journal</Link>.
           </p>
           <RpcForm fn="admin_save_map" fixed={{ p_id: null }} submit="Ajouter la carte" success="Carte ajoutée." resetOnSuccess className="sm:grid-cols-3"
             fields={[
@@ -113,6 +115,7 @@ export default async function AdminCartesPage() {
                   <Badge tone={m.pm_available ? "good" : "bad"}>{m.pm_available ? "Pool Premier" : "Hors pool Premier"}</Badge>
                   <span className="text-dim">vérifiée le {formatDateTime(m.pm_checked_at)}{m.note ? ` · ${m.note}` : ""}</span>
                   <span className="ml-auto flex flex-wrap gap-2">
+                    <MapImage map={m} />
                     <RpcButton fn="admin_save_map" args={{ p_id: m.id, p_name: null, p_pm_available: !m.pm_available, p_note: null }} className="h-9 px-3"
                       label={m.pm_available ? "Retirer du pool" : "Ajouter au pool"} success="Pool Premier enregistré."
                       confirm={m.pm_available ? `Retirer ${m.name} du pool Premier ? Les vetos qui l'utilisent ne pourront plus s'ouvrir.` : `Ajouter ${m.name} au pool Premier ?`} />

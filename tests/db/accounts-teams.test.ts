@@ -15,16 +15,17 @@ describe("inscription et profil", () => {
   it("crée le profil à l'inscription, exige la vérification de l'e-mail, ignore un rôle injecté", async () => {
     const db = anon();
     const email = `nouveau-${uid()}@example.test`;
+    const alex = `AlexM-${uid()}`; // pseudonymes uniques (refusés s'ils existent déjà)
     const { data, error } = await db.auth.signUp({
       email,
       password: "MotDePasse-123",
-      options: { data: { first_name: "Alex", last_name: "Martin", steam_name: "AlexM", agency_id: agency, role: "admin" } },
+      options: { data: { first_name: "Alex", last_name: "Martin", steam_name: alex, agency_id: agency, role: "admin" } },
     });
     expect(error).toBeNull();
     expect(data.session).toBeNull(); // pas de session tant que l'e-mail n'est pas confirmé
     const [p] = await sql<{ role: string; steam_name: string; agency_id: string }>(
       "select role, steam_name, agency_id from public.profiles where id = $1", [data.user!.id]);
-    expect(p).toMatchObject({ role: "player", steam_name: "AlexM", agency_id: agency });
+    expect(p).toMatchObject({ role: "player", steam_name: alex, agency_id: agency });
     const { error: e2 } = await db.auth.signInWithPassword({ email, password: "MotDePasse-123" });
     expect(e2?.message).toMatch(/not confirmed/i);
   });
@@ -59,13 +60,14 @@ describe("inscription et profil", () => {
 
   it("met à jour le profil avec validation", async () => {
     const u = await makeUser();
+    const nouveau = `Nouveau-${uid()}`;
     expect(await ko(u.db, "update_my_profile", { p_steam_name: "x", p_agency_id: null, p_first_name: "A", p_last_name: "B" }))
       .toMatch(/entre 2 et 32/);
     expect(await ko(u.db, "update_my_profile", { p_steam_name: "Bon", p_agency_id: null, p_first_name: "A", p_last_name: "B", p_steam_id64: "123" }))
       .toMatch(/SteamID64/);
-    await ok(u.db, "update_my_profile", { p_steam_name: "Nouveau", p_agency_id: agency, p_first_name: "A", p_last_name: "B", p_steam_id64: `7656119${String(Math.floor(Math.random() * 1e10)).padStart(10, "0")}` });
+    await ok(u.db, "update_my_profile", { p_steam_name: nouveau, p_agency_id: agency, p_first_name: "A", p_last_name: "B", p_steam_id64: `7656119${String(Math.floor(Math.random() * 1e10)).padStart(10, "0")}` });
     const [p] = await sql<{ steam_name: string }>("select steam_name from public.profiles where id = $1", [u.id]);
-    expect(p.steam_name).toBe("Nouveau");
+    expect(p.steam_name).toBe(nouveau);
   });
 
   it("supprime le compte (droit à l'effacement)", async () => {

@@ -118,7 +118,9 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
     supabase.from("tournaments").select("status, suspended_phases").eq("id", m.tournament_id).maybeSingle<{ status: string; suspended_phases: string[] }>(),
     supabase.from("vetoes").select("*, veto_actions(*)").eq("match_id", m.id).order("created_at"),
   ]);
-  const [{ data: srv }, { data: autoServers }] = await Promise.all([supabase.rpc("match_server", { p_match: m.id }), supabase.rpc("servers_auto")]);
+  const [{ data: srv }, { data: autoServers }, { data: mapRows }] = await Promise.all([supabase.rpc("match_server", { p_match: m.id }), supabase.rpc("servers_auto"),
+    supabase.from("maps").select("name, image_url").not("image_url", "is", null)]);
+  const mapImages = Object.fromEntries((mapRows ?? []).map((x) => [x.name.toLowerCase(), x.image_url as string]));
   const server = srv as MatchServer | null;
   // Serveurs pilotés par DatHost : la partie se jouera sur un serveur du site (attribué 15 min avant l'heure).
   const onServer = !!server || autoServers === true;
@@ -168,7 +170,7 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
             Chaque capitaine bannit ou choisit une carte à son tour ; la dernière carte restante est jouée.{" "}
             {onServer ? "Le serveur de jeu joue ensuite les cartes et les côtés du veto." : "Le site ne configure pas la partie : le capitaine qui crée la partie privée dans CS2 y sélectionne les cartes du veto."}
           </p>
-          <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game}
+          <VetoPanel matchId={m.id} vetoes={vetoes} actions={vetoActs} teamA={a} teamB={b} myTeam={myTeam} captain={captain} admin={admin} game={game} images={mapImages}
             canStart={!!settings?.veto_enabled && launched && open && m.status !== "disputed" && !gameTaken} locked={gameTaken} />
         </Glass>
       )}
