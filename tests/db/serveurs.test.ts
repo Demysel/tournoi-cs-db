@@ -102,6 +102,14 @@ describe("serveurs de jeu", () => {
     expect(cfg.team1.id).toBe(m.team_a_id);
     expect(Object.keys(cfg.team1.players).sort()).toEqual([...idsA].sort());
     expect(Object.keys(cfg.team2.players).sort()).toEqual([...idsB].sort());
+    // Administrateurs ayant un SteamID : spectateurs, sauf s'ils jouent dans l'une des deux équipes (alors joueurs).
+    await sql("update public.profiles set role = 'admin' where id = $1", [capA.id]);
+    const sidOf = async (id: string) => (await sql<{ s: string }>("select steam_id64 s from public.profile_private where id = $1", [id]))[0].s;
+    const cfgAdm = await ok<{ team1: { players: object }; spectators: { players: object } }>(pub, "server_match_config", { p_no: no, p_token: token });
+    expect(Object.keys(cfgAdm.team1.players)).toContain(await sidOf(capA.id));
+    expect(Object.keys(cfgAdm.spectators.players)).not.toContain(await sidOf(capA.id));
+    expect(Object.keys(cfgAdm.spectators.players)).toContain(await sidOf(admin.id));
+    await sql("update public.profiles set role = 'player' where id = $1", [capA.id]);
     expect(cfg.maplist).toEqual(plan.map((p) => `de_${p.map.toLowerCase().replace(/[^a-z0-9]/g, "")}`));
     expect(cfg.map_sides).toEqual(plan.map((p) => (p.side ? `${p.team_id === m.team_a_id ? "team1" : "team2"}_${p.side.toLowerCase()}` : "knife")));
     expect(cfg.cvars).toMatchObject({ sv_password: "", mp_overtime_enable: "1", matchzy_remote_log_url: "https://tournoi.example.test/api/cs2/evenements",
