@@ -2,13 +2,13 @@
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { FORMAT, displayStatus, formatDateTime, statusTone } from "@/lib/format";
-import type { Group, Match, Round, Slot, Standing, Team } from "@/lib/types";
+import type { Group, Match, Round, Slot, SlotSource, Standing, Team } from "@/lib/types";
 import { Badge, TeamMark, cx } from "./ui";
 
 type Teams = Map<string, Team>;
 const done = (m: Match) => m.status === "completed" || m.status === "forfeit";
 
-function Side({ m, side, teams, size = 30 }: { m: Match; side: "a" | "b"; teams: Teams; size?: number }) {
+function Side({ m, side, teams, size = 30, empty }: { m: Match; side: "a" | "b"; teams: Teams; size?: number; empty?: string }) {
   const id = side === "a" ? m.team_a_id : m.team_b_id;
   const team = id ? teams.get(id) : null;
   const score = side === "a" ? m.score_a : m.score_b;
@@ -19,7 +19,7 @@ function Side({ m, side, teams, size = 30 }: { m: Match; side: "a" | "b"; teams:
       <TeamMark name={team?.name ?? (m.is_bye ? "—" : "?")} logo={team?.logo_url} side={side} size={size} />
       <span className="min-w-0 flex-1">
         <span className={cx("block truncate", won ? "font-semibold text-ink" : "text-ink/85", !team && "italic text-faint")}>
-          {team?.name ?? (m.is_bye ? "Exemption" : "À déterminer")}
+          {team?.name ?? (m.is_bye ? "Exemption" : empty ?? "TBD")}
         </span>
         {team?.agency && <span className="block truncate text-xs text-dim">{team.agency}</span>}
       </span>
@@ -31,7 +31,9 @@ function Side({ m, side, teams, size = 30 }: { m: Match; side: "a" | "b"; teams:
   );
 }
 
-export function MatchCard({ m, teams, label, className }: { m: Match; teams: Teams; label?: string; className?: string }) {
+export function MatchCard({ m, teams, label, className, empty }: {
+  m: Match; teams: Teams; label?: string; className?: string; empty?: [string | undefined, string | undefined];
+}) {
   const status = displayStatus(m);
   const body = (
     <>
@@ -39,8 +41,8 @@ export function MatchCard({ m, teams, label, className }: { m: Match; teams: Tea
         <span className="eyebrow truncate">{label ?? FORMAT[m.format]}</span>
         <Badge tone={m.is_bye ? "muted" : statusTone(m.status)}>{status}</Badge>
       </div>
-      <Side m={m} side="a" teams={teams} />
-      <Side m={m} side="b" teams={teams} />
+      <Side m={m} side="a" teams={teams} empty={empty?.[0]} />
+      <Side m={m} side="b" teams={teams} empty={empty?.[1]} />
       <div className="flex items-center justify-between px-4 pb-3 pt-2 text-xs text-dim">
         <span>{m.scheduled_at ? formatDateTime(m.scheduled_at) : done(m) ? "" : "Date à fixer"}</span>
         <span className="tabular">{m.is_forfeit ? "Forfait" : FORMAT[m.format]}</span>
@@ -108,8 +110,15 @@ export function StandingsTable({ group, rows, teams, qualifiers }: { group: Grou
   );
 }
 
+/** Case vide de l'arbre automatique : « 1er Poule A », « 2e Poule B », « Meilleur 3e ». */
+function sourceLabel(src: SlotSource | null, groups: Group[]) {
+  if (src?.best) return `${src.n && src.n > 1 ? `${src.n}e meilleur` : "Meilleur"} ${src.best}e`;
+  if (!src?.group || !src.rank) return undefined;
+  return `${src.rank === 1 ? "1er" : `${src.rank}e`} ${groups.find((g) => g.id === src.group)?.name ?? "de poule"}`;
+}
+
 /** Arbre : une colonne par tour, les matchs groupés par paires reliées au match suivant. */
-export function Bracket({ rounds, slots, matches, teams }: { rounds: Round[]; slots: Slot[]; matches: Match[]; teams: Teams }) {
+export function Bracket({ rounds, slots, matches, teams, groups = [] }: { rounds: Round[]; slots: Slot[]; matches: Match[]; teams: Teams; groups?: Group[] }) {
   const byId = new Map(matches.map((m) => [m.id, m]));
   const cols = rounds
     .filter((r) => r.phase === "playoffs")
@@ -138,7 +147,7 @@ export function Bracket({ rounds, slots, matches, teams }: { rounds: Round[]; sl
                       const m = byId.get(s.match_id);
                       return (
                         <div key={s.id} className={cx("relative flex flex-1 items-center py-2", !last && "after:absolute after:left-full after:top-1/2 after:h-px after:w-4 after:bg-white/15")}>
-                          {m && <MatchCard m={m} teams={teams} className="w-full" />}
+                          {m && <MatchCard m={m} teams={teams} className="w-full" empty={[sourceLabel(s.src_a, groups), sourceLabel(s.src_b, groups)]} />}
                         </div>
                       );
                     })}

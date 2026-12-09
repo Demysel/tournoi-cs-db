@@ -41,19 +41,27 @@ describe("arbre", () => {
 
   it("classe les qualifiés : vainqueurs de poule puis deuxièmes, au mérite", () => {
     const st: StandingRef[] = [
-      { teamId: "A1", groupId: "A", rank: 1, points: 9, roundDiff: 20, roundsFor: 39 },
-      { teamId: "A2", groupId: "A", rank: 2, points: 6, roundDiff: 5, roundsFor: 30 },
-      { teamId: "B1", groupId: "B", rank: 1, points: 9, roundDiff: 25, roundsFor: 39 },
-      { teamId: "B2", groupId: "B", rank: 2, points: 3, roundDiff: -2, roundsFor: 25 },
-      { teamId: "B3", groupId: "B", rank: 3, points: 3, roundDiff: -5, roundsFor: 20 },
+      { teamId: "A1", groupId: "A", rank: 1, played: 3, points: 9, roundDiff: 20, roundsFor: 39 },
+      { teamId: "A2", groupId: "A", rank: 2, played: 3, points: 6, roundDiff: 5, roundsFor: 30 },
+      { teamId: "B1", groupId: "B", rank: 1, played: 3, points: 9, roundDiff: 25, roundsFor: 39 },
+      { teamId: "B2", groupId: "B", rank: 2, played: 3, points: 3, roundDiff: -2, roundsFor: 25 },
+      { teamId: "B3", groupId: "B", rank: 3, played: 3, points: 3, roundDiff: -5, roundsFor: 20 },
     ];
     // Au mérite : B1, A1, A2, B2 ; mais 1 contre 4 opposerait B1 à B2 (même poule) → A2 et B2 sont échangés.
     expect(seedQualifiers(st, 2).map((s) => s.teamId)).toEqual(["B1", "A1", "B2", "A2"]);
   });
 
+  it("poules inégales : compare la moyenne par match, pas le total", () => {
+    const st: StandingRef[] = [
+      { teamId: "A1", groupId: "A", rank: 1, played: 3, points: 9, roundDiff: 30, roundsFor: 39 }, // 3 pts / match
+      { teamId: "B1", groupId: "B", rank: 1, played: 2, points: 6, roundDiff: 26, roundsFor: 26 }, // 3 pts, +13 / match
+    ];
+    expect(seedQualifiers(st, 1).map((s) => s.teamId)).toEqual(["B1", "A1"]);
+  });
+
   it("évite un premier tour entre équipes de la même poule", () => {
     // 4 poules, 2 qualifiés : 1v8, 4v5, 2v7, 3v6 ; sans échange, B1 (seed 1) affronterait B2 (seed 8).
-    const mk = (g: string, rank: number, pts: number): StandingRef => ({ teamId: `${g}${rank}`, groupId: g, rank, points: pts, roundDiff: 0, roundsFor: 0 });
+    const mk = (g: string, rank: number, pts: number): StandingRef => ({ teamId: `${g}${rank}`, groupId: g, rank, played: 3, points: pts, roundDiff: 0, roundsFor: 0 });
     const st = [mk("B", 1, 9), mk("A", 1, 8), mk("C", 1, 7), mk("D", 1, 6), mk("A", 2, 5), mk("C", 2, 4), mk("D", 2, 3), mk("B", 2, 2)];
     const seeded = avoidSameGroup(st);
     const order = seedOrder(8);

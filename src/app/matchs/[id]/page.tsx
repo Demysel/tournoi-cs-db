@@ -368,7 +368,7 @@ function TeamSide({ team, side, won }: { team: Team | null | undefined; side: "a
     <>
       <TeamMark name={team?.name ?? "?"} logo={team?.logo_url} side={side} size={72} />
       <span>
-        <span className={cx("display block text-2xl md:text-4xl", won ? (side === "a" ? "text-charge" : "text-steel") : "")}>{team?.name ?? "À déterminer"}</span>
+        <span className={cx("display block text-2xl md:text-4xl", won ? (side === "a" ? "text-charge" : "text-steel") : "")}>{team?.name ?? "TBD"}</span>
         {team?.agency && <span className="eyebrow mt-1 block">{team.agency}</span>}
       </span>
     </>

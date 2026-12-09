@@ -122,10 +122,10 @@ test("du compte au palmarès", async ({ browser }) => {
   await expect(row).toContainText("3");
   await expect(row).toContainText("+2");
 
-  // 9. Arbre généré (finale directe en BO3), finale saisie par l'administration → champion
-  await adm.goto("/admin/playoffs");
-  await adm.getByRole("button", { name: "Générer l'arbre" }).click();
-  await expect(adm.getByText("Finale")).toBeVisible();
+  // 9. Arbre créé au tirage, rempli à la fin de la poule (finale directe en BO3) ; finale saisie par l'administration → champion
+  await pub.goto("/playoffs");
+  await expect(pub.getByRole("heading", { name: "Finale" })).toBeVisible();
+  await expect(pub.getByRole("link", { name: new RegExp(teamName) })).toBeVisible();
   const [final] = await sql<{ id: string; team_a_id: string }>("select id, team_a_id from public.matches where tournament_id = $1 and phase = 'playoffs'", [tournament]);
   const capFinalA = final.team_a_id !== rival.teamId;
   await adm.goto(`/admin/matchs?match=${final.id}`);

@@ -23,10 +23,10 @@ export default async function PlayoffsPage({ searchParams }: PageProps<"/playoff
       </PageHeader>
       {board.slots.length === 0 ? (
         <Empty icon={<GitFork className="size-8 rotate-90" />} title="L'arbre n'est pas encore construit">
-          Il sera généré à la fin de la phase de poules, avec les {s.qualifiers_per_group} premières de chaque poule.
+          Il apparaît dès la validation du tirage au sort : cases « 1er Poule A », « 2e Poule B »…, remplies dès que chaque poule est terminée.
         </Empty>
       ) : (
-        <Bracket rounds={board.rounds} slots={board.slots} matches={board.matches} teams={teams} />
+        <Bracket rounds={board.rounds} slots={board.slots} matches={board.matches} teams={teams} groups={board.groups} />
       )}
     </>
   );

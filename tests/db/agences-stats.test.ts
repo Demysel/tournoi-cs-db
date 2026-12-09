@@ -121,6 +121,7 @@ describe("statistiques", () => {
     await play(ac, side(ac, A, 13, 9), false);
 
     // Finale A–C, gagnée par C (BO3 par défaut en phase finale) : C championne, A finaliste
+    await ok(admin.db, "admin_reset_bracket", { p_tournament: t }); // arbre automatique remplacé par une finale à la main
     await ok(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: [A, C], p_force: true });
     const [final] = (await matchesOf(t, "playoffs")).filter((m) => !m.is_bye);
     const cWins = final.team_a_id === C ? maps([13, 5], [13, 6]) : maps([5, 13], [6, 13]);

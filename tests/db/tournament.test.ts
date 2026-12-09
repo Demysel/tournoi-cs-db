@@ -356,6 +356,9 @@ describe("phase finale", () => {
     const teams = await registerTeams(admin, t, agency, 6);
     const ids = teams.map((x) => x.teamId);
     await closeAndGroups(t, [ids.slice(0, 3), ids.slice(3)]);
+    // L'arbre automatique existe dès le tirage : il faut le réinitialiser pour le refaire à la main.
+    expect(await ko(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: ids })).toMatch(/existe déjà/);
+    await ok(admin.db, "admin_reset_bracket", { p_tournament: t });
     expect(await ko(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: ids })).toMatch(/restent à terminer/);
     await ok(admin.db, "admin_create_bracket", { p_tournament: t, p_seeds: ids, p_force: true });
     const captains = new Map(teams.map((x) => [x.teamId, x.captain]));

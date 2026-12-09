@@ -49,7 +49,10 @@ export type Match = {
 export type Slot = {
   id: string; round_id: string; position: number; is_third_place: boolean; match_id: string;
   next_slot_id: string | null; seed_a: number | null; seed_b: number | null;
+  src_a: SlotSource | null; src_b: SlotSource | null; // arbre automatique : origine de chaque case
 };
+/** « 1er de la poule » : { group, rank } ; « meilleur 3e » : { best: 3, n: 1 }. */
+export type SlotSource = { group?: string; rank?: number; best?: number; n?: number };
 export type Standing = {
   group_id: string; team_id: string; played: number; wins: number; losses: number; forfeits: number;
   rounds_for: number; rounds_against: number; round_diff: number; points: number; h2h_points: number; rank: number; penalty: number;

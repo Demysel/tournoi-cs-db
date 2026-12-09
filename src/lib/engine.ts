@@ -38,15 +38,17 @@ export function distributeGroups(teams: readonly TeamRef[], groups: number, rand
   return result;
 }
 
-export type StandingRef = { teamId: string; groupId: string; rank: number; points: number; roundDiff: number; roundsFor: number };
+export type StandingRef = { teamId: string; groupId: string; rank: number; played: number; points: number; roundDiff: number; roundsFor: number };
 
-/** Têtes de série : 1ers de poule, puis 2es…, classés entre eux (points, différence, manches). */
+/** Têtes de série : 1ers de poule, puis 2es…, classés entre eux en moyenne par match (poules inégales) : points, différence, manches. */
+const avg = (s: StandingRef, k: "points" | "roundDiff" | "roundsFor") => (s.played ? s[k] / s.played : 0);
+
 export function seedQualifiers(standings: readonly StandingRef[], perGroup: number): StandingRef[] {
   const tiers: StandingRef[][] = [];
   for (let r = 1; r <= perGroup; r++) {
     tiers.push(
       standings.filter((s) => s.rank === r)
-        .sort((a, b) => b.points - a.points || b.roundDiff - a.roundDiff || b.roundsFor - a.roundsFor),
+        .sort((a, b) => avg(b, "points") - avg(a, "points") || avg(b, "roundDiff") - avg(a, "roundDiff") || avg(b, "roundsFor") - avg(a, "roundsFor")),
     );
   }
   return avoidSameGroup(tiers.flat());

@@ -121,7 +121,7 @@ export default async function Home() {
       {playoffRounds.length > 0 && (
         <Reveal>
           <SectionTitle action={<Link href="/playoffs" className="text-sm text-dim hover:text-ink">Arbre complet →</Link>}>Phase finale</SectionTitle>
-          <Bracket rounds={playoffRounds} slots={board.slots} matches={board.matches} teams={teams} />
+          <Bracket rounds={playoffRounds} slots={board.slots} matches={board.matches} teams={teams} groups={board.groups} />
         </Reveal>
       )}
     </div>
