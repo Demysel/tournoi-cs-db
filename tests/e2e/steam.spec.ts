@@ -66,7 +66,7 @@ test("lier son compte Steam depuis le profil", async ({ page, baseURL }) => {
 
 test("avatar Steam : menu et effectif de l'équipe (sinon initiales)", async ({ page }) => {
   const admin = await makeUser({ admin: true });
-  const team = await makeTeam((await makeAgency(admin)).id, 0, await makeOpenTournament(admin));
+  const team = await makeTeam(await makeAgency(admin), 0, await makeOpenTournament(admin));
   const cap = team.captain.id;
   const av = `https://avatars.steamstatic.com/e2e${Date.now()}_full.jpg`;
   await sql("update public.profiles set avatar_url = $2 where id = $1", [cap, av]);
