@@ -9,7 +9,7 @@ const SECTIONS: [string, string[]][] = [
     "Le site est géré par les représentants du personnel qui organisent le tournoi. Les données servent uniquement à l'organisation du tournoi : elles ne sont jamais vendues ni cédées, et ne servent à aucune publicité.",
   ]],
   ["Données collectées", [
-    "À l'inscription : prénom, nom, adresse e-mail, agence, pseudonyme Steam et, si vous le souhaitez, votre identifiant Steam (SteamID64), confirmé par Steam quand vous liez votre compte.",
+    "À l'inscription : prénom, nom, adresse e-mail, agence, pseudonyme Steam. Puis votre identifiant Steam (SteamID64), transmis par Steam quand vous liez votre compte : obligatoire pour jouer.",
     "Si vous liez votre compte Discord : votre identifiant et votre nom d'utilisateur Discord.",
     "Pendant le tournoi : votre équipe, vos propositions de dates, les résultats déclarés, les captures d'écran déposées comme preuves, les signalements et les statistiques de jeu envoyées par le serveur du match (éliminations, morts, dégâts…).",
   ]],

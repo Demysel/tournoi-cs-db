@@ -114,7 +114,7 @@ describe("avatars Steam", () => {
     expect(await sql("select 1 from public.audit_logs where action = 'site.steam_key' and actor_id = $1", [sup.id])).toHaveLength(1);
 
     // p vérifié, admin non vérifié (SteamID saisi à la main) : seul p est demandé à Steam.
-    await sql("update public.profile_private set steam_verified_at = now() where id = $1", [p.id]);
+    await sql("update public.profile_private set steam_verified_at = null where id = $1", [admin.id]);
     await sql("update public.profile_private set avatar_checked_at = now() where id <> $1 and avatar_checked_at is null and steam_verified_at is not null", [p.id]);
     const sid = (id: string) => sql<{ s: string }>("select steam_id64 s from public.profile_private where id = $1", [id]).then((r) => r[0].s);
     const [sp, sa] = await Promise.all([sid(p.id), sid(admin.id)]);

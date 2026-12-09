@@ -50,6 +50,10 @@ describe("inscriptions", () => {
     await ok(captain.db, "set_member_role", { p_team: teamId, p_profile: players[0].id, p_role: "substitute" });
     expect(await ko(captain.db, "register_team", { p_tournament: t, p_team: teamId, p_rules_id: rules })).toMatch(/exactement 5 titulaires/);
     await ok(captain.db, "set_member_role", { p_team: teamId, p_profile: players[0].id, p_role: "starter" });
+    // Compte Steam non lié (SteamID absent ou non vérifié) → refus qui nomme le joueur
+    await sql("update public.profile_private set steam_verified_at = null where id = $1", [players[1].id]);
+    expect(await ko(captain.db, "register_team", { p_tournament: t, p_team: teamId, p_rules_id: rules })).toContain(`Compte Steam non lié : ${players[1].steam}`);
+    await sql("update public.profile_private set steam_verified_at = now() where id = $1", [players[1].id]);
     const reg = await ok<string>(captain.db, "register_team", { p_tournament: t, p_team: teamId, p_rules_id: rules });
     expect(await ko(captain.db, "register_team", { p_tournament: t, p_team: teamId, p_rules_id: rules })).toMatch(/déjà inscrite/);
     const acc = await sql("select 1 from public.rule_acceptances where rules_id = $1 and profile_id = $2", [rules, captain.id]);

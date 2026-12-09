@@ -81,7 +81,7 @@ export async function JoinServer({ s, admin }: { s: MatchServer; admin: boolean 
       <p className="mb-5 text-sm text-dim">
         Le serveur est réglé par le site : joueurs inscrits seulement, cartes et côtés du veto, prolongations jusqu&apos;au vainqueur.
         Le score et les statistiques remontent seuls à la fin. Tapez <code>.ready</code> dans le chat une fois toute l&apos;équipe connectée.
-        {admin && " Les administrateurs ayant un SteamID entrent en spectateurs."}
+        {admin && " Les administrateurs ayant lié leur compte Steam entrent en spectateurs."}
       </p>
       {s.loaded ? (
         <>

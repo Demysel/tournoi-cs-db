@@ -115,6 +115,12 @@ describe("serveurs de jeu", () => {
     expect(Object.keys(cfgAdm.spectators.players)).not.toContain(await sidOf(capA.id));
     expect(Object.keys(cfgAdm.spectators.players)).toContain(await sidOf(admin.id));
     await sql("update public.profiles set role = 'player' where id = $1", [capA.id]);
+    // SteamID non vérifié (compte Steam non lié) : ni joueur ni spectateur sur le serveur.
+    await sql("update public.profile_private set steam_verified_at = null where id = any($1)", [[capA.id, admin.id]]);
+    const cfgNon = await ok<{ team1: { players: object }; spectators: { players: object } }>(pub, "server_match_config", { p_no: no, p_token: token });
+    expect(Object.keys(cfgNon.team1.players)).not.toContain(await sidOf(capA.id));
+    expect(Object.keys(cfgNon.spectators.players)).not.toContain(await sidOf(admin.id));
+    await sql("update public.profile_private set steam_verified_at = now() where id = any($1)", [[capA.id, admin.id]]);
     expect(cfg.maplist).toEqual(plan.map((p) => `de_${p.map.toLowerCase().replace(/[^a-z0-9]/g, "")}`));
     expect(cfg.map_sides).toEqual(plan.map((p) => (p.side ? `${p.team_id === m.team_a_id ? "team1" : "team2"}_${p.side.toLowerCase()}` : "knife")));
     expect(cfg.cvars).toMatchObject({ sv_password: "", mp_overtime_enable: "1", matchzy_remote_log_url: "https://tournoi.example.test/api/cs2/evenements",

@@ -53,7 +53,7 @@ export default async function ProfilPage({ searchParams }: PageProps<"/espace/pr
           <p className="mb-5 text-sm text-dim">
             {priv?.steam_verified_at
               ? <>Steam vérifié : SteamID64 <code className="select-all text-ink">{priv.steam_id64}</code>.</>
-              : "Connectez-vous sur Steam : le site récupère votre SteamID64 (rien d'autre) et le marque vérifié. Le mot de passe Steam n'est jamais transmis au site."}
+              : "Obligatoire pour inscrire l'équipe et entrer sur le serveur du match. Connectez-vous sur Steam : le site récupère votre SteamID64 (rien d'autre) et le marque vérifié. Le mot de passe Steam n'est jamais transmis au site."}
           </p>
           {steam && <div className="mb-5"><Notice tone={steam[1]}>{steam[0]}</Notice></div>}
           {/* Lien simple (pas de préchargement) : la route redirige vers steamcommunity.com. */}
@@ -91,9 +91,6 @@ export default async function ProfilPage({ searchParams }: PageProps<"/espace/pr
               { name: "p_first_name", label: "Prénom", required: true, defaultValue: priv?.first_name },
               { name: "p_last_name", label: "Nom", required: true, defaultValue: priv?.last_name },
               { name: "p_steam_name", label: "Pseudo Steam", required: true, defaultValue: v.profile.steam_name },
-              { name: "p_steam_id64", label: "SteamID64", defaultValue: priv?.steam_id64, placeholder: "7656119…", hint: "17 chiffres. Obligatoire pour inscrire l'équipe." },
-              { name: "p_steam_profile_url", label: "Lien du profil Steam", defaultValue: priv?.steam_profile_url, placeholder: "https://steamcommunity.com/profiles/…",
-                hint: priv?.steam_verified_at ? "Vérifié. Le modifier à la main annule la vérification." : "Plus simple : « Lier mon compte Steam » ci-dessus. Saisi à la main, il est vérifié par l'organisation. Obligatoire pour inscrire l'équipe." },
               { name: "p_agency_id", label: "Agence", type: "select", required: true, defaultValue: v.profile.agency_id, options: agencyOptions(agencies, v.profile.agency_id) },
             ]}
           />

@@ -43,10 +43,12 @@ export async function makeUser(
     email_confirm: true,
     user_metadata: {
       first_name: "Prénom", last_name: `Nom${tag}`, steam_name: steam, agency_id: opts.agencyId ?? null,
-      steam_id64: sid, steam_profile_url: `https://steamcommunity.com/profiles/${sid}`,
     },
   });
   if (error) throw error;
+  // Compte Steam lié (comme après « Lier mon compte Steam ») : obligatoire pour inscrire l'équipe et jouer.
+  await sql("update public.profile_private set steam_id64 = $2, steam_profile_url = $3, steam_verified_at = now() where id = $1",
+    [data.user!.id, sid, `https://steamcommunity.com/profiles/${sid}`]);
   if (opts.admin || opts.superadmin) {
     await sql("update public.profiles set role = $2 where id = $1", [data.user!.id, opts.superadmin ? "superadmin" : "admin"]);
   }

@@ -17,7 +17,7 @@ test("clé API Brevo saisie dans l'administration, e-mail d'essai", async ({ pag
   const key = `xkeysib-${"1".repeat(32)}-e2e`; // fictive
   await page.getByLabel("Clé API Brevo").fill(key);
   await expect(page.getByLabel("Clé API Brevo")).toHaveAttribute("type", "password");
-  await page.getByRole("button", { name: "Enregistrer la clé" }).click();
+  await page.locator("form").filter({ has: page.getByLabel("Clé API Brevo") }).getByRole("button", { name: "Enregistrer la clé" }).click();
   await expect(page.getByText("Clé API enregistrée dans le coffre.")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Enregistrée dans le coffre")).toBeVisible();

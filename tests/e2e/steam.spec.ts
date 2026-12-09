@@ -15,6 +15,8 @@ test("lier son compte Steam depuis le profil", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await sql("update private.app_config set site_url = $1", [baseURL]);
   const p = await makeUser();
+  // Nouveau compte : Steam pas encore lié.
+  await sql("update public.profile_private set steam_id64 = null, steam_profile_url = null, steam_verified_at = null where id = $1", [p.id]);
   await login(page, p.email);
   await page.goto("/espace/profil");
 
@@ -51,11 +53,11 @@ test("lier son compte Steam depuis le profil", async ({ page, baseURL }) => {
   await sql("update private.steam_links set request_id = $1 where state = $2", [id, state]);
   await arrived;
 
-  // 3. Profil : compte lié et vérifié, champs remplis.
+  // 3. Profil : compte lié et vérifié (plus de saisie à la main du SteamID).
   await expect(page).toHaveURL(/\/espace\/profil\?steam=ok$/);
   await expect(page.getByText("Compte Steam lié")).toBeVisible();
-  await expect(page.getByLabel("SteamID64")).toHaveValue(sid);
-  await expect(page.getByLabel("Lien du profil Steam")).toHaveValue(`https://steamcommunity.com/profiles/${sid}`);
+  await expect(page.getByText(`Steam vérifié : SteamID64 ${sid}`)).toBeVisible();
+  await expect(page.getByLabel("SteamID64")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Lier un autre compte Steam" })).toBeVisible();
 
   // Réponse rejouée : refusée.
