@@ -363,11 +363,14 @@ async function Backstage({ m, a, b, myTeam, captain, admin, deadline }: {
   );
 }
 
-function TeamSide({ team, side, won }: { team: { id: string; name: string; logo_url: string | null } | null | undefined; side: "a" | "b"; won: boolean }) {
+function TeamSide({ team, side, won }: { team: Team | null | undefined; side: "a" | "b"; won: boolean }) {
   const inner = (
     <>
       <TeamMark name={team?.name ?? "?"} logo={team?.logo_url} side={side} size={72} />
-      <span className={cx("display text-2xl md:text-4xl", won ? (side === "a" ? "text-charge" : "text-steel") : "")}>{team?.name ?? "À déterminer"}</span>
+      <span>
+        <span className={cx("display block text-2xl md:text-4xl", won ? (side === "a" ? "text-charge" : "text-steel") : "")}>{team?.name ?? "À déterminer"}</span>
+        {team?.agency && <span className="eyebrow mt-1 block">{team.agency}</span>}
+      </span>
     </>
   );
   const cls = cx("flex flex-col items-center gap-3 text-center", side === "a" ? "md:flex-row md:text-left" : "md:flex-row-reverse md:text-right");

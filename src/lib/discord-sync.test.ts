@@ -89,6 +89,27 @@ describe("synchronisation Discord", () => {
     expect(f.webhooks.get(fen.id)).toHaveLength(1); // jamais recréé tant que le salon reste le même
   });
 
+  it("agences : un rôle par agence des joueurs (non regroupé, non mentionnable), renommé, retiré quand plus personne", async () => {
+    const f = new FakeDiscord();
+    for (const u of [U1, U2]) f.members.set(u, { roles: [], nick: null });
+    const A1 = "a1a1a1a1-0000-0000-0000-000000000001", A2 = "a2a2a2a2-0000-0000-0000-000000000002";
+    const base = state(f).members;
+    const r = await syncDiscord(state(f, { agencies: [{ id: A1, name: "Hendaye" }, { id: A2, name: "Lille" }],
+      members: [{ ...base[0], agency: A1 }, { ...base[1], agency: A2 }] }), f.api);
+    const hendaye = f.roles.find((x) => x.name === "Hendaye")!;
+    expect(hendaye).toMatchObject({ hoist: false, mentionable: false });
+    expect(f.members.get(U1)!.roles).toContain(hendaye.id);
+    expect(f.members.get(U2)!.roles).toContain(roleId(f, "Lille"));
+    expect(f.members.get(U1)!.roles).not.toContain(roleId(f, "Lille"));
+
+    // Agence renommée ; Lille n'a plus de joueur : rôle supprimé et retiré.
+    await syncDiscord(state(f, { objects: r.objects, agencies: [{ id: A1, name: "Hendaye-Gare" }],
+      members: [{ ...base[0], agency: A1 }, { ...base[1], agency: null }] }), f.api);
+    expect(f.roles.find((x) => x.id === hendaye.id)!.name).toBe("Hendaye-Gare");
+    expect(f.roles.some((x) => x.name === "Lille")).toBe(false);
+    expect(f.members.get(U2)!.roles.some((x) => !f.roles.find((y) => y.id === x))).toBe(false);
+  });
+
   it("salon supprimé à la main : recréé ; beaucoup d'équipes : plusieurs catégories", async () => {
     const f = new FakeDiscord();
     const teams = Array.from({ length: TEAMS_PER_CATEGORY + 2 }, (_, i) => ({ id: `${String(i).padStart(8, "0")}-0000-0000-0000-000000000000`, name: `Equipe ${i + 10}` }));

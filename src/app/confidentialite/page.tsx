@@ -18,7 +18,7 @@ const SECTIONS: [string, string[]][] = [
     "Vos coéquipiers : en plus, vos prénom, nom et SteamID64.",
     "L'organisation (administrateurs) : toutes vos données, pour vérifier les inscriptions et arbitrer les litiges.",
     "Les captures d'écran ne sont visibles que par les deux équipes du match et l'organisation.",
-    "Serveur Discord du tournoi (si vous liez votre compte) : votre pseudonyme du site suivi de votre équipe, et vos rôles. Jamais votre nom.",
+    "Serveur Discord du tournoi (si vous liez votre compte) : votre pseudonyme du site suivi de votre équipe, et vos rôles (équipe, capitaine, agence). Jamais votre nom.",
   ]],
   ["Sécurité", [
     "Les échanges entre votre navigateur, le site et la base de données sont chiffrés (HTTPS).",

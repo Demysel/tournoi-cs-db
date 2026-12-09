@@ -84,8 +84,8 @@ export const getTournament = cache(async (slug?: string): Promise<{ tournament: 
 
 export const getTeams = cache(async (): Promise<Map<string, Team>> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("teams").select("*");
-  return new Map((data ?? []).map((t: Team) => [t.id, t]));
+  const { data } = await supabase.from("teams").select("*, agencies(name)");
+  return new Map((data ?? []).map(({ agencies, ...t }: Team & { agencies: { name: string } | null }) => [t.id, { ...t, agency: agencies?.name ?? null }]));
 });
 
 export const getAgencies = cache(async (): Promise<Agency[]> => {

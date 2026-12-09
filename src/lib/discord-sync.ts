@@ -3,10 +3,10 @@
 // seulement corrigé (nom, catégorie, permissions du site) ; ce que l'organisation ajoute à la main est conservé.
 import { type Api, DiscordError, P } from "@/lib/discord";
 
-export type Member = { p: string; d: string; nick: string; orga: boolean; captain: boolean; teams: string[] };
+export type Member = { p: string; d: string; nick: string; orga: boolean; captain: boolean; teams: string[]; agency?: string | null };
 export type SyncState = {
   guild: string; site_url: string | null; dirty: string | null; edition: string | null;
-  teams: { id: string; name: string }[]; members: Member[]; gone: { p: string; d: string }[];
+  teams: { id: string; name: string }[]; agencies?: { id: string; name: string }[]; members: Member[]; gone: { p: string; d: string }[];
   objects: Record<string, { id: string; data?: Record<string, unknown> }>;
   rules: { version: string; sections: { title?: string; body?: string }[] } | null;
 };
@@ -15,6 +15,7 @@ type Channel = { id: string; name: string; type: number; parent_id?: string | nu
 type Role = { id: string; name: string };
 type GuildMember = { roles: string[]; nick?: string | null };
 
+const AGENCY_COLORS = [0xe67e22, 0x9b59b6, 0x2ecc71, 0xe91e63, 0xf1c40f, 0x00bcd4, 0x8bc34a, 0xff7043, 0x7e57c2, 0x26a69a];
 export const TEAMS_PER_CATEGORY = 25; // 2 salons par équipe, 50 salons au plus par catégorie
 const TEXT = 0, VOICE = 2, CATEGORY = 4;
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
@@ -36,11 +37,11 @@ export async function syncDiscord(s: SyncState, api: Api) {
     const activeTeams = new Set(s.teams.map((t) => t.id));
 
     // 1. Rôles (créés sous celui du robot, qui peut donc les attribuer).
-    const role = async (key: string, name: string, color: number, hoist: boolean) => {
+    const role = async (key: string, name: string, color: number, hoist: boolean, mentionable = true) => {
       const found = roles.find((r) => r.id === objects[key]?.id);
       if (found) { if (found.name !== name) await api(`/guilds/${g}/roles/${found.id}`, { method: "PATCH", body: { name } }); }
       else {
-        const r = await api<Role>(`/guilds/${g}/roles`, { method: "POST", body: { name, colors: { primary_color: color }, hoist, mentionable: true, permissions: "0" } });
+        const r = await api<Role>(`/guilds/${g}/roles`, { method: "POST", body: { name, colors: { primary_color: color }, hoist, mentionable, permissions: "0" } });
         roles.push(r);
         objects[key] = { id: r.id };
       }
@@ -53,6 +54,14 @@ export async function syncDiscord(s: SyncState, api: Api) {
     const teamRole: Record<string, string> = {};
     for (const t of s.teams) teamRole[t.id] = await role(`role:team:${t.id}`, t.name, 0x1abc9c, true);
     for (const key of Object.keys(objects).filter((k) => k.startsWith("role:team:") && !activeTeams.has(k.slice(10)))) {
+      await api(`/guilds/${g}/roles/${objects[key].id}`, { method: "DELETE" }).catch((e) => { if (!missing(e)) throw e; });
+      delete objects[key];
+    }
+    // Agences (rivalité) : rôle de l'agence propre de chaque joueur, non regroupé (titres par équipe) ni mentionnable.
+    const agencies = s.agencies ?? [];
+    const agencyRole: Record<string, string> = {};
+    for (const a of agencies) agencyRole[a.id] = await role(`role:agency:${a.id}`, a.name, AGENCY_COLORS[Math.abs(Number(hash(a.id))) % AGENCY_COLORS.length], false, false);
+    for (const key of Object.keys(objects).filter((k) => k.startsWith("role:agency:") && !agencyRole[k.slice(12)])) {
       await api(`/guilds/${g}/roles/${objects[key].id}`, { method: "DELETE" }).catch((e) => { if (!missing(e)) throw e; });
       delete objects[key];
     }
@@ -230,7 +239,7 @@ export async function syncDiscord(s: SyncState, api: Api) {
     };
     for (const m of s.members) {
       const wanted = [...(m.orga ? [fixed.orga] : []), ...(m.captain ? [fixed.capitaine] : []), ...(m.teams.length ? [fixed.joueur] : []),
-        ...m.teams.map((t) => teamRole[t]).filter(Boolean)];
+        ...m.teams.map((t) => teamRole[t]).filter(Boolean), ...(m.agency && agencyRole[m.agency] ? [agencyRole[m.agency]] : [])];
       try { if (await apply(m.d, wanted, m.nick)) synced.push({ p: m.p, d: m.d }); }
       catch (e) { errors.push(`Joueur ${m.nick} : ${e instanceof Error ? e.message : e}`); synced.push({ p: m.p, d: m.d }); }
     }

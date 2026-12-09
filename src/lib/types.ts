@@ -11,6 +11,7 @@ export type Profile = { id: string; steam_name: string; agency_id: string | null
 export type Team = {
   id: string; tournament_id: string; name: string; tag: string | null; logo_url: string | null; agency_id: string | null;
   captain_id: string | null; created_at: string;
+  agency?: string | null; // nom de l'agence de l'équipe (getTeams)
 };
 export type TeamMember = { team_id: string; profile_id: string; role: "starter" | "substitute"; joined_at: string };
 

@@ -17,8 +17,11 @@ function Side({ m, side, teams, size = 30 }: { m: Match; side: "a" | "b"; teams:
   return (
     <div className={cx("flex items-center gap-3 px-4 py-2.5", side === "a" ? "side-a" : "side-b", lost && "opacity-55")}>
       <TeamMark name={team?.name ?? (m.is_bye ? "—" : "?")} logo={team?.logo_url} side={side} size={size} />
-      <span className={cx("min-w-0 flex-1 truncate", won ? "font-semibold text-ink" : "text-ink/85", !team && "italic text-faint")}>
-        {team?.name ?? (m.is_bye ? "Exemption" : "À déterminer")}
+      <span className="min-w-0 flex-1">
+        <span className={cx("block truncate", won ? "font-semibold text-ink" : "text-ink/85", !team && "italic text-faint")}>
+          {team?.name ?? (m.is_bye ? "Exemption" : "À déterminer")}
+        </span>
+        {team?.agency && <span className="block truncate text-xs text-dim">{team.agency}</span>}
       </span>
       {score !== null && (
         <span className={cx("tabular text-lg", won ? (side === "a" ? "text-charge" : "text-steel") : "text-dim")}>{score}</span>

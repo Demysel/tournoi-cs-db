@@ -39,7 +39,7 @@ describe("Discord", () => {
 
     await ok(admin.db, "admin_set_match_schedule", { p_match: m1.id, p_slot_local: future(7) });
     const [sched] = await posts("matchs", `## ${a} vs ${b}`);
-    expect(sched).toMatch(/^MATCH PROGRAMMÉ · BO1\n## .+ vs .+\n\*\*<t:\d+:F>\*\*\n-# <t:\d+:R>/);
+    expect(sched).toMatch(/^MATCH PROGRAMMÉ · BO1\n## .+ vs .+\n-# .+ vs .+\n\*\*<t:\d+:F>\*\*\n-# <t:\d+:R>/);
 
     // Score déclaré par un capitaine : non confirmé, rien de publié ; confirmé par l'adversaire : publié.
     const cap = (team: string) => teams.find((x) => x.teamId === team)!.captain;
@@ -47,7 +47,7 @@ describe("Discord", () => {
     expect(await posts("resultats", `## ${a}`)).toEqual([]);
     await ok(cap(m1.team_b_id!).db, "respond_result", { p_result: res, p_confirm: true });
     const [result] = await posts("resultats", `## ${a}`);
-    expect(result).toMatch(new RegExp(`^RÉSULTAT · BO1\\n## .+  13 – 9  .+\\n\\*\\*${a}\\*\\* l'emporte`));
+    expect(result).toMatch(new RegExp(`^RÉSULTAT · BO1\\n## .+  13 – 9  .+\\n-# .+ vs .+\\n\\*\\*${a}\\*\\* l'emporte`));
     expect(result).toContain(`\n\`\`\`\nMirage    13 – 9   ${a}\n\`\`\``); // tableau des scores
 
     // Litige : rien de publié tant que l'administration n'a pas tranché.
@@ -60,7 +60,8 @@ describe("Discord", () => {
     await sql("update public.matches set status = 'scheduled', scheduled_at = now() - interval '1 minute' where id = $1", [m3.id]);
     await sql("select private.discord_cron()");
     await sql("select private.discord_cron()");
-    expect(await posts("matchs", `## ${await name(m3.team_a_id!)} vs ${await name(m3.team_b_id!)}\nLe match commence`)).toHaveLength(1);
+    const head3 = `## ${await name(m3.team_a_id!)} vs ${await name(m3.team_b_id!)}\n`;
+    expect((await posts("matchs", "Le match commence")).filter((x) => x.includes(head3))).toHaveLength(1);
   });
 
   it("annonces, champion, alertes de l'administration dans le salon privé ; mentions désactivées", async () => {
@@ -113,7 +114,7 @@ describe("Discord", () => {
     await sql("update public.matches set scheduled_at = now() + interval '20 minutes' where id = $1", [m.id]);
     await sql("select private.discord_cron()");
     await sql("select private.discord_cron()");
-    expect(await posts(team(A), "RAPPEL")).toEqual([expect.stringMatching(/^<@&500000000000000201>\nRAPPEL · BO1\n## Contre .+ <t:\d+:R>\nDébut à \*\*<t:\d+:t>\*\*/)]);
+    expect(await posts(team(A), "RAPPEL")).toEqual([expect.stringMatching(/^<@&500000000000000201>\nRAPPEL · BO1\n## Contre .+ <t:\d+:R>\n-# .+\nDébut à \*\*<t:\d+:t>\*\*/)]);
     expect(await posts(team(B), "RAPPEL")).toEqual([expect.stringMatching(/^RAPPEL · BO1\n## Contre /)]); // rôle inconnu : sans mention
     expect(await posts("matchs", "RAPPEL")).toEqual([]);
     expect(await posts(team(A), "prévoyez le temps")).toEqual([]); // BO1 : pas de mention du BO
@@ -205,8 +206,12 @@ describe("Discord : liaison des comptes et synchronisation", () => {
     expect(await ok(anon(), "discord_sync_state", { p_token: null })).toBeNull();
     expect(await ok(anon(), "discord_sync_state", { p_token: "0".repeat(64) })).toBeNull();
     expect(await ok(cap.db, "discord_sync_state", { p_token: null })).toBeNull();
-    type St = { guild: string; dirty: string; teams: { id: string; name: string }[]; members: { p: string; d: string; nick: string; captain: boolean; teams: string[] }[]; gone: { p: string }[] };
+    await sql("update public.profiles set agency_id = $1 where id = $2", [agency, cap.id]); // agence propre du joueur → rôle d'agence
+    type St = { guild: string; dirty: string; teams: { id: string; name: string }[]; agencies: { id: string; name: string }[];
+      members: { p: string; d: string; nick: string; captain: boolean; teams: string[]; agency: string | null }[]; gone: { p: string }[] };
     const st = await ok<St>(anon(), "discord_sync_state", { p_token: token });
+    expect(st.agencies.map((x) => x.id)).toContain(agency);
+    expect(st.members.find((m) => m.p === cap.id)?.agency).toBe(agency);
     expect(st.guild).toBe(GUILD);
     const [{ name, steam_name }] = await sql<{ name: string; steam_name: string }>("select t.name, p.steam_name from public.teams t, public.profiles p where t.id = $1 and p.id = $2", [team.teamId, cap.id]);
     expect(st.teams).toContainEqual({ id: team.teamId, name });
