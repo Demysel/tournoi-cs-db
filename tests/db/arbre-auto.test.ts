@@ -106,4 +106,26 @@ describe("arbre automatique", () => {
     expect(q).toEqual([[a1, b2], [b3, c3], [b1, c2], [c1, a2]]);
     expect(q.flat()).not.toContain(a3);
   });
+
+  it("cinq poules : huitièmes avec 1ers, 2es et meilleurs 3es ; la case sans 3e donne une exemption au 1er tête de série", async () => {
+    const t = await makeOpenTournament(admin);
+    const ids = (await registerTeams(admin, t, agency, 15)).map((x) => x.teamId);
+    const groups = [0, 1, 2, 3, 4].map((g) => ids.slice(g * 3, g * 3 + 3));
+    await drawAndLaunch(admin, t, groups);
+    const rounds = await sql<{ name: string }>("select name from public.tournament_rounds where tournament_id = $1 and phase = 'playoffs' order by number", [t]);
+    expect(rounds.map((r) => r.name)).toEqual(["Huitièmes de finale", "Quarts de finale", "Demi-finales", "Finale"]);
+    for (const [x, y, z] of groups) { await win(t, x, y, x); await win(t, x, z, x); await win(t, y, z, y); } // x 1er, y 2e, z 3e
+    expect(await phaseOf(t)).toBe("playoffs");
+    const r1 = (await slots(t)).filter((s) => s.number === 1);
+    const ms = await matchesOf(t, "playoffs");
+    const bye = ms.filter((m) => m.is_bye);
+    expect(bye).toHaveLength(1);
+    expect(bye[0].winner_id).toBe(groups[0][0]); // 1er Poule A, tête de série n° 1
+    const placed = r1.flatMap((s) => [s.team_a_id, s.team_b_id]).filter(Boolean);
+    expect(new Set(placed)).toEqual(new Set(ids)); // les 15 équipes : 5 1ers, 5 2es, 5 3es
+    for (const s of r1) { // jamais deux équipes d'une même poule au premier tour
+      const g = (id: string | null) => groups.findIndex((x) => x.includes(id!));
+      if (s.team_a_id && s.team_b_id) expect(g(s.team_a_id)).not.toBe(g(s.team_b_id));
+    }
+  });
 });
