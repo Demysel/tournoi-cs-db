@@ -95,3 +95,46 @@ describe("liaison du compte Steam", () => {
     expect((await sql<{ s: string }>("select steam_id64 s from public.profile_private where id = $1", [p.id]))[0].s).toBe(before);
   });
 });
+
+describe("avatars Steam", () => {
+  const AV = (h: string) => `https://avatars.steamstatic.com/${h}_full.jpg`;
+  const avatar = async (id: string) => (await sql<{ a: string | null }>("select avatar_url a from public.profiles where id = $1", [id]))[0].a;
+  afterAll(async () => { await sql("delete from vault.secrets where name = 'steam_api_key'"); });
+
+  it("clé : super-administrateur seulement, format contrôlé, jamais réaffichée ; avatars des seuls SteamID vérifiés ; oubliés au changement", async () => {
+    const [p, admin, sup] = await Promise.all([makeUser(), makeUser({ admin: true }), makeUser({ superadmin: true })]);
+    const key = "0123456789abcdef0123456789ABCDEF";
+    expect(await ko(p.db, "admin_set_steam_key", { p_key: key })).toBeTruthy();
+    expect(await ko(admin.db, "admin_set_steam_key", { p_key: key })).toBeTruthy();
+    expect(await ko(sup.db, "admin_set_steam_key", { p_key: "pas-une-cle" })).toMatch(/32 caractères/);
+    await ok(sup.db, "admin_set_steam_key", { p_key: key });
+    const cfg = await ok<Record<string, unknown>>(admin.db, "admin_site_config");
+    expect(cfg.steam_key).toBe(true);
+    expect(JSON.stringify(cfg)).not.toContain(key.toUpperCase());
+    expect(await sql("select 1 from public.audit_logs where action = 'site.steam_key' and actor_id = $1", [sup.id])).toHaveLength(1);
+
+    // p vérifié, admin non vérifié (SteamID saisi à la main) : seul p est demandé à Steam.
+    await sql("update public.profile_private set steam_verified_at = now() where id = $1", [p.id]);
+    await sql("update public.profile_private set avatar_checked_at = now() where id <> $1 and avatar_checked_at is null and steam_verified_at is not null", [p.id]);
+    const sid = (id: string) => sql<{ s: string }>("select steam_id64 s from public.profile_private where id = $1", [id]).then((r) => r[0].s);
+    const [sp, sa] = await Promise.all([sid(p.id), sid(admin.id)]);
+    await sql("select private.steam_avatar_cron()");
+    const [q] = await sql<{ url: string }>("select url from net.http_request_queue where id = (select request_id from private.steam_avatar_watch)");
+    if (q) { expect(q.url).toContain("GetPlayerSummaries/v0002"); expect(q.url).toContain(sp); expect(q.url).not.toContain(sa); }
+
+    // Réponse simulée : avatar de p posé ; celui de l'admin non vérifié et une adresse hors Steam ignorés.
+    const body = { response: { players: [{ steamid: sp, avatarfull: AV("aa11") }, { steamid: sa, avatarfull: AV("bb22") }] } };
+    const [{ id }] = await sql<{ id: number }>("insert into net._http_response (id, status_code, content, created) values ((select coalesce(max(id), 0) + 1000 from net._http_response), 200, $1, now()) returning id", [JSON.stringify(body)]);
+    await sql("update private.steam_avatar_watch set request_id = $1", [id]);
+    await sql("select private.steam_avatar_cron()");
+    expect(await avatar(p.id)).toBe(AV("aa11"));
+    expect(await avatar(admin.id)).toBeNull();
+    expect(await sql<{ n: number }>("select private.steam_avatar_apply($1::jsonb)::int n",
+      [{ response: { players: [{ steamid: sp, avatarfull: "https://evil.example.test/x.jpg" }] } }])).toEqual([{ n: 0 }]);
+    expect(await avatar(p.id)).toBe(AV("aa11"));
+
+    // Vérification retirée : avatar oublié.
+    await sql("update public.profile_private set steam_verified_at = null where id = $1", [p.id]);
+    expect(await avatar(p.id)).toBeNull();
+  });
+});

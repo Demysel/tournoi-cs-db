@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Crown, LogOut, UserMinus } from "lucide-react";
 import { CopyCode, InviteSearch, LogoUpload, RegisterTeam } from "@/components/espace";
 import { RpcButton, RpcForm } from "@/components/rpc";
-import { Badge, Glass, Notice, PageHeader, TeamMark } from "@/components/ui";
+import { Badge, Glass, Notice, PageHeader, PlayerAvatar, TeamMark } from "@/components/ui";
 import { agencyOptions, getAgencies, getBoard, getMyInvitations, getPublishedRules, getRosters, getSuspended, getTeamBackstage, getTeams, getTournament, requireViewer } from "@/lib/data";
 import { formatDateTime, isPast } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -109,6 +109,7 @@ export default async function MonEquipePage() {
                 const isCap = team.captain_id === p.profile_id;
                 return (
                   <li key={p.profile_id} className="flex flex-wrap items-center gap-3 py-3">
+                    <PlayerAvatar name={p.steam_name} url={p.avatar_url} size={40} />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 font-medium">{p.steam_name}{isCap && <Crown className="size-4 text-charge" aria-label="Capitaine" />}{p.profile_id === v.userId && <span className="text-xs text-dim">(vous)</span>}</p>
                       <p className="text-sm text-dim">{id ? `${id.first_name} ${id.last_name}` : ""}</p>

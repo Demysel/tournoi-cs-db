@@ -1,13 +1,15 @@
 import { RpcButton, RpcForm } from "@/components/rpc";
 import { Badge, Glass, Notice, PageHeader } from "@/components/ui";
 import { getViewer } from "@/lib/data";
+import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Site" };
 
 type Config = { site_url: string | null; mail_from: string | null; mail_from_name: string; keep_awake: boolean; brevo_key: boolean;
   maintenance: boolean; maintenance_message: string | null;
-  brevo_template_id: number | null; brevo_template_request: number | null; brevo_template_error: string | null };
+  brevo_template_id: number | null; brevo_template_request: number | null; brevo_template_error: string | null;
+  steam_key: boolean; steam_avatars: number; steam_checked_at: string | null; steam_error: string | null };
 
 /** Réglages du site (private.app_config) : adresse publique, expéditeur des e-mails, réveil de 8 h à 22 h, maintenance. */
 export default async function AdminSitePage() {
@@ -77,6 +79,23 @@ export default async function AdminSitePage() {
               <RpcButton fn="admin_send_test_email" args={{}} label="M'envoyer un e-mail d'essai" success="E-mail d'essai envoyé à votre adresse." variant="ghost" />
               <p className="text-sm text-dim">La clé et le modèle se règlent par le super-administrateur.</p>
             </div>
+          )}
+        </Glass>
+        <Glass className="p-6 md:p-8">
+          <h2 className="mb-2 text-lg font-semibold">Avatars Steam</h2>
+          <p className="mb-4 text-sm text-dim">Facultatif : avec une clé API Web Steam, l&apos;image de profil Steam des comptes vérifiés remplace leurs initiales (menu, équipes). Relue chaque jour.</p>
+          <dl className="mb-6 grid gap-2 text-sm sm:grid-cols-[10rem_1fr]">
+            <dt className="text-dim">Clé API</dt>
+            <dd>{c.steam_key ? <Badge tone="good">Enregistrée dans le coffre</Badge> : <Badge tone="muted">Absente : initiales affichées</Badge>}</dd>
+            <dt className="text-dim">Dernière lecture</dt>
+            <dd>{c.steam_error ? <span className="text-bad">{c.steam_error}</span> : <>{formatDateTime(c.steam_checked_at)} · {c.steam_avatars} avatar{c.steam_avatars > 1 ? "s" : ""}</>}</dd>
+          </dl>
+          {superadmin ? (
+            <RpcForm fn="admin_set_steam_key" submit={c.steam_key ? "Remplacer la clé" : "Enregistrer la clé"} success="Clé enregistrée : avatars lus dans les 5 minutes." resetOnSuccess
+              fields={[{ name: "p_key", label: "Clé API Web Steam", type: "password", required: true, placeholder: "32 caractères", wide: true,
+                hint: "steamcommunity.com/dev/apikey (nom de domaine : celui du site). Rangée chiffrée dans Supabase, jamais réaffichée." }]} />
+          ) : (
+            <p className="text-sm text-dim">La clé se règle par le super-administrateur.</p>
           )}
         </Glass>
       </div>)}

@@ -1,7 +1,7 @@
 // Liaison du compte Steam par l'interface : bouton du profil → connexion Steam (seulement l'adresse : on ne quitte pas le
 // site) → retour signé → la base fait vérifier la signature (réponse de Steam simulée) → profil vérifié. SteamID fictif.
 import { expect, test } from "@playwright/test";
-import { closeSql, makeUser, sql } from "../db/helpers";
+import { closeSql, makeAgency, makeOpenTournament, makeTeam, makeUser, sql } from "../db/helpers";
 import { login } from "./utils";
 
 let siteBefore: string | null = null;
@@ -62,4 +62,23 @@ test("lier son compte Steam depuis le profil", async ({ page, baseURL }) => {
   await page.goto(back.href);
   await expect(page).toHaveURL(/steam=expire$/);
   await expect(page.getByText("Lien expiré ou déjà utilisé")).toBeVisible();
+});
+
+test("avatar Steam : menu et effectif de l'équipe (sinon initiales)", async ({ page }) => {
+  const admin = await makeUser({ admin: true });
+  const team = await makeTeam((await makeAgency(admin)).id, 0, await makeOpenTournament(admin));
+  const cap = team.captain.id;
+  const av = `https://avatars.steamstatic.com/e2e${Date.now()}_full.jpg`;
+  await sql("update public.profiles set avatar_url = $2 where id = $1", [cap, av]);
+  // Steam n'est pas joignable d'ici : l'image est servie localement (même adresse).
+  await page.route("https://avatars.steamstatic.com/**", (r) => r.fulfill({ path: "src/app/apple-icon.png", contentType: "image/png" }));
+  await login(page, team.captain.email);
+  await expect(page.getByRole("link", { name: "Mon espace" }).locator("img")).toHaveAttribute("src", av);
+  await page.goto(`/equipes/${team.teamId}`);
+  const imgs = page.locator(`img[src="${av}"]`);
+  await expect(imgs).toHaveCount(2); // menu + effectif
+  await expect.poll(() => imgs.last().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0); // CSP : image chargée
+  await page.screenshot({ path: "test-results/avatar-equipe.png" });
+  // Coéquipier sans avatar : initiales.
+  await expect(page.locator("main span[aria-hidden]").filter({ hasText: /^[A-Z0-9_]{1,2}$/i }).first()).toBeVisible();
 });

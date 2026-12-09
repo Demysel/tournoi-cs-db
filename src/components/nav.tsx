@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, Menu, Shield, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { cx } from "./ui";
+import { cx, PlayerAvatar } from "./ui";
 
 export const NAV = [
   { href: "/", label: "Accueil" },
@@ -33,7 +33,7 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-type Me = { name: string; unread: number; isAdmin: boolean } | null;
+type Me = { name: string; avatar: string | null; unread: number; isAdmin: boolean } | null;
 
 export function Nav({ me }: { me: Me }) {
   const path = usePathname();
@@ -83,8 +83,8 @@ export function Nav({ me }: { me: Me }) {
                     <span className="tabular absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-charge px-1 text-[10px] font-bold text-black">{me.unread > 99 ? "99+" : me.unread}</span>
                   )}
                 </Link>
-                <Link href="/espace" aria-label="Mon espace" className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-charge/40 to-steel/40 text-sm font-semibold ring-1 ring-white/20">
-                  {me.name.slice(0, 2).toUpperCase()}
+                <Link href="/espace" aria-label="Mon espace" className="rounded-full">
+                  <PlayerAvatar name={me.name} url={me.avatar} size={40} />
                 </Link>
               </>
             ) : (

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Crown } from "lucide-react";
 import { MatchCard } from "@/components/competition";
-import { Badge, Glass, PageHeader, SectionTitle, TeamMark } from "@/components/ui";
+import { Badge, Glass, PageHeader, PlayerAvatar, SectionTitle, TeamMark } from "@/components/ui";
 import { getAgencies, getBoard, getRosters, getSuspended, getTeams, getTournament, matchLabel } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
@@ -53,6 +53,7 @@ export default async function EquipePage({ params }: PageProps<"/equipes/[id]">)
             {roster.length === 0 && <p className="p-5 text-dim">Aucun joueur.</p>}
             {[...starters, ...subs].map((p) => (
               <div key={p.profile_id} className="flex items-center gap-3 px-5 py-3">
+                <PlayerAvatar name={p.steam_name} url={p.avatar_url} size={36} />
                 <span className="flex-1 truncate font-medium">{p.steam_name}</span>
                 {team.captain_id === p.profile_id && <Badge tone="accent"><Crown className="size-3" /> Capitaine</Badge>}
                 {suspended.has(p.profile_id) && <Badge tone="bad">Suspendu</Badge>}

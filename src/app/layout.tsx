@@ -25,7 +25,7 @@ export const viewport: Viewport = { themeColor: "#07080b", colorScheme: "dark" }
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [viewer, { data: notice }] = await Promise.all([getViewer(), (await createClient()).rpc("site_notice")]);
   const maintenance = notice as { maintenance: boolean; message: string | null } | null;
-  const me = viewer ? { name: viewer.profile.steam_name, unread: viewer.unread, isAdmin: viewer.isAdmin } : null;
+  const me = viewer ? { name: viewer.profile.steam_name, avatar: viewer.profile.avatar_url ?? null, unread: viewer.unread, isAdmin: viewer.isAdmin } : null;
   return (
     <html lang="fr" className={`${saira.variable} ${instrument.variable} ${jetbrains.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">

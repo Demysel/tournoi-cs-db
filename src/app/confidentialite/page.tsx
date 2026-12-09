@@ -29,7 +29,7 @@ const SECTIONS: [string, string[]][] = [
   ["Hébergement et prestataires", [
     "Base de données et comptes : Supabase (région Paris). Site : Render (région Francfort). E-mails : Brevo.",
     "Serveur de jeu du match : il reçoit les pseudonymes et SteamID64 des joueurs inscrits au match, pour ne laisser entrer qu'eux.",
-    "Steam et Discord : seulement si vous liez ces comptes.",
+    "Steam et Discord : seulement si vous liez ces comptes. Compte Steam lié : le site affiche votre image de profil Steam (publique), chargée depuis les serveurs de Steam, qui voient alors l'adresse IP de la personne qui consulte la page.",
     "Aucune publicité, aucun traceur, aucune police chargée depuis un service tiers.",
     "Cookies techniques uniquement : votre session de connexion et, pendant la liaison de votre compte Discord (15 minutes au plus), un cookie de vérification.",
   ]],

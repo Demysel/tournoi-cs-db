@@ -18,8 +18,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          // Images : le site et le stockage Supabase seulement (un logo d'équipe ne peut pas pointer vers un site tiers).
-          { key: "Content-Security-Policy", value: `img-src 'self' data: blob: ${supabaseOrigin}` },
+          // Images : le site, le stockage Supabase et les avatars Steam (un logo d'équipe ne peut pas pointer vers un site tiers).
+          { key: "Content-Security-Policy", value: `img-src 'self' data: blob: ${supabaseOrigin} https://avatars.steamstatic.com https://avatars.akamai.steamstatic.com https://avatars.cloudflare.steamstatic.com https://steamcdn-a.akamaihd.net` },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },

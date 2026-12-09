@@ -79,6 +79,17 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   );
 }
 
+/** Avatar d'un joueur : image de profil Steam (compte vérifié) s'il y en a une, sinon ses initiales. */
+export function PlayerAvatar({ name, url, size = 32, className }: { name: string; url?: string | null; size?: number; className?: string }) {
+  const box = cx("grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-charge/40 to-steel/40 font-semibold ring-1 ring-white/20", className);
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" className={cx(box, "object-cover")} style={{ width: size, height: size }} />
+  ) : (
+    <span aria-hidden className={box} style={{ width: size, height: size, fontSize: size * 0.36 }}>{name.slice(0, 2).toUpperCase()}</span>
+  );
+}
+
 /** Pastille d'équipe : logo s'il existe, sinon initiales sur fond de son côté. */
 export function TeamMark({ name, logo, side, size = 36 }: { name?: string | null; logo?: string | null; side?: "a" | "b"; size?: number }) {
   const initials = (name ?? "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();

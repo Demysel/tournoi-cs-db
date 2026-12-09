@@ -171,17 +171,17 @@ export function matchLabel(m: Match, board: Pick<Board, "groups" | "rounds" | "s
   return slot?.is_third_place ? "Match pour la 3e place" : round?.name ?? "Playoffs";
 }
 
-export type RosterEntry = { profile_id: string; role: "starter" | "substitute"; steam_name: string; joined_at: string };
+export type RosterEntry = { profile_id: string; role: "starter" | "substitute"; steam_name: string; avatar_url: string | null; joined_at: string };
 
 /** Effectifs publics (pseudonymes Steam uniquement). */
 export const getRosters = cache(async (): Promise<Map<string, RosterEntry[]>> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("team_members").select("team_id, profile_id, role, joined_at, profiles(steam_name)").order("joined_at");
+  const { data } = await supabase.from("team_members").select("team_id, profile_id, role, joined_at, profiles(steam_name, avatar_url)").order("joined_at");
   const out = new Map<string, RosterEntry[]>();
   for (const r of data ?? []) {
-    const p = r.profiles as unknown as { steam_name: string } | null;
+    const p = r.profiles as unknown as { steam_name: string; avatar_url: string | null } | null;
     const list = out.get(r.team_id) ?? [];
-    list.push({ profile_id: r.profile_id, role: r.role, steam_name: p?.steam_name ?? "Joueur", joined_at: r.joined_at });
+    list.push({ profile_id: r.profile_id, role: r.role, steam_name: p?.steam_name ?? "Joueur", avatar_url: p?.avatar_url ?? null, joined_at: r.joined_at });
     out.set(r.team_id, list);
   }
   return out;
