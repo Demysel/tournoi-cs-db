@@ -185,17 +185,24 @@ export async function syncDiscord(s: SyncState, api: Api) {
       objects[key] = { id: m.id, data: { c: chan, h } };
     };
     await message("msg:bienvenue", bienvenue, [
-      `## Bienvenue sur le serveur du tournoi CS2 inter-agences !`,
-      site ? `Tout se passe sur le site : <${site}>` : "",
-      `**Rejoindre son équipe ici** : sur le site, ouvrez votre profil et cliquez sur « Lier mon compte Discord ». Vous recevez automatiquement le rôle de votre équipe, l'accès à ses salons privés (texte et vocal) et votre pseudo du site.`,
-      `**Les salons**`,
+      `# 👋 Bienvenue au tournoi CS2 inter-agences !`,
+      `Entre collègues de toutes les agences, en 5 contre 5 : les poules d'abord, puis les playoffs jusqu'au titre.`,
+      ``,
+      `## ✅ Pour jouer, 3 étapes`,
+      `**1. 🌐 Le site** : créez votre compte${site ? ` sur <${site}>` : " sur le site du tournoi"}.`,
+      `**2. 🎮 Steam** : *Mon espace → Profil →* « Lier mon compte Steam ». Obligatoire pour s'inscrire et jouer.`,
+      `**3. 💬 Discord** : même page, « Lier mon compte Discord ». Vous recevez le rôle de votre équipe, ses salons privés (texte et vocal) et votre pseudo du site.`,
+      `Ensuite : dans *Mon espace → Mon équipe*, créez votre équipe ou rejoignez-la avec le code de votre capitaine.`,
+      ``,
+      `## 🗺️ Les salons`,
       `• <#${annonces}>, <#${matchs}>, <#${resultats}> : publiés automatiquement par le site (résultats confirmés seulement).`,
       `• <#${reglement}> : le règlement en vigueur.`,
       `• <#${general}>, <#${recherche}>, <#${clips}> et les salons vocaux : la communauté.`,
       `• <#${stream}> : les matchs diffusés.`,
       `• <#${aide}> : une question ? Ouvrez un ticket privé avec l'organisation.`,
-      `Fair-play, respect et zéro triche : le règlement du tournoi s'applique aussi ici.`,
-    ].filter(Boolean).join("\n"));
+      ``,
+      `🤝 Fair-play, respect et zéro triche : le règlement du tournoi s'applique aussi ici. Bon jeu !`,
+    ].join("\n"));
 
     // Règlement : une publication par section (2 000 caractères au plus par message), refaite à chaque nouvelle version.
     const version = s.rules?.version ?? "aucun";

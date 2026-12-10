@@ -62,7 +62,9 @@ describe("synchronisation Discord", () => {
 
     // Messages : accueil, règlement, bouton de ticket ; aucune mention.
     const msgs = (n: string) => f.messages.get(byName(f, n).id) ?? [];
-    expect(String(msgs("bienvenue")[0].content)).toContain("Lier mon compte Discord");
+    const welcome = String(msgs("bienvenue")[0].content);
+    for (const s of ["<https://tournoi.example.test>", "Lier mon compte Steam", "Lier mon compte Discord"]) expect(welcome).toContain(s);
+    expect(welcome.length).toBeLessThanOrEqual(2000); // limite d'un message Discord
     expect(msgs("règlement").map((x) => x.content)).toEqual(["# Règlement — Coupe essai", "## Format\nBO1 en poules.", "Version complète et à jour : <https://tournoi.example.test/reglement>"]);
     expect(JSON.stringify(msgs("aide")[0].components)).toContain("ticket:ouvrir");
 
