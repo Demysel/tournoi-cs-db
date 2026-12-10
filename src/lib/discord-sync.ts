@@ -100,17 +100,17 @@ export async function syncDiscord(s: SyncState, api: Api) {
     const bienvenue = await channel("ch:bienvenue", "bienvenue", TEXT, accueil, readOnly, "Bienvenue : le site, lier son compte, les salons.");
     const reglement = await channel("ch:reglement", "règlement", TEXT, accueil, readOnly, "Le règlement en vigueur, repris du site.");
     const tournoi = await cat("cat:tournoi", "🏆 Tournoi CS2");
-    const annonces = await channel("ch:annonces", "annonces", TEXT, tournoi, readOnly, "Annonces et étapes du tournoi, publiées par le site.");
-    const matchs = await channel("ch:matchs", "matchs", TEXT, tournoi, readOnly, "Dates des matchs et début des rencontres, publiés par le site.");
-    const resultats = await channel("ch:resultats", "résultats", TEXT, tournoi, readOnly, "Résultats confirmés, publiés par le site.");
+    await channel("ch:annonces", "annonces", TEXT, tournoi, readOnly, "Annonces et étapes du tournoi, publiées par le site.");
+    await channel("ch:matchs", "matchs", TEXT, tournoi, readOnly, "Dates des matchs et début des rencontres, publiés par le site.");
+    await channel("ch:resultats", "résultats", TEXT, tournoi, readOnly, "Résultats confirmés, publiés par le site.");
     const communaute = await cat("cat:communaute", "💬 Communauté");
-    const general = await channel("ch:general", "général", TEXT, communaute, null, "Discussion libre, dans le respect de chacun.");
-    const recherche = await channel("ch:recherche", "recherche-joueurs", TEXT, communaute, null, "Équipe incomplète, remplaçant disponible : c'est ici.");
-    const clips = await channel("ch:clips", "clips-et-highlights", TEXT, communaute, null, "Vos meilleures actions du tournoi.");
+    await channel("ch:general", "général", TEXT, communaute, null, "Discussion libre, dans le respect de chacun.");
+    await channel("ch:recherche", "recherche-joueurs", TEXT, communaute, null, "Équipe incomplète, remplaçant disponible : c'est ici.");
+    await channel("ch:clips", "clips-et-highlights", TEXT, communaute, null, "Vos meilleures actions du tournoi.");
     await channel("vc:salon1", "Salon 1", VOICE, communaute, null);
     await channel("vc:salon2", "Salon 2", VOICE, communaute, null);
     const diffusion = await cat("cat:diffusion", "🎙️ Diffusion");
-    const stream = await channel("ch:stream", "stream", TEXT, diffusion, [...readOnly, ow(caster, P.SEND)], "Matchs diffusés et liens des streams (casters).");
+    await channel("ch:stream", "stream", TEXT, diffusion, [...readOnly, ow(caster, P.SEND)], "Matchs diffusés et liens des streams (casters).");
     await channel("vc:cast", "Plateau cast", VOICE, diffusion, [ow(g, 0, P.CONNECT), ow(caster, P.CONNECT | P.SPEAK), ow(orga, P.CONNECT | P.SPEAK), bot]);
     const aideCat = await cat("cat:aide", "🛟 Aide");
     const aide = await channel("ch:aide", "aide", TEXT, aideCat, readOnly, "Une question ? Ouvrez un ticket privé avec l'organisation (bouton ci-dessous).");
@@ -170,7 +170,7 @@ export async function syncDiscord(s: SyncState, api: Api) {
     // 3. Messages du robot : modifiés s'ils changent, republiés s'ils ont été supprimés.
     const site = s.site_url ?? "";
     const message = async (key: string, chan: string, content: string, components?: unknown[]) => {
-      const h = hash(content + JSON.stringify(components ?? []));
+      const h = msgHash(content, components);
       const old = objects[key];
       const body = { content, allowed_mentions: { parse: [] }, ...(components ? { components } : {}) };
       if (old && old.data?.c === chan) {
@@ -184,25 +184,7 @@ export async function syncDiscord(s: SyncState, api: Api) {
       const m = await api<{ id: string }>(`/channels/${chan}/messages`, { method: "POST", body });
       objects[key] = { id: m.id, data: { c: chan, h } };
     };
-    await message("msg:bienvenue", bienvenue, [
-      `# 👋 Bienvenue au tournoi CS2 inter-agences !`,
-      `Entre collègues de toutes les agences, en 5 contre 5 : les poules d'abord, puis les playoffs jusqu'au titre.`,
-      ``,
-      `## ✅ Pour jouer, 3 étapes`,
-      `**1. 🌐 Le site** : créez votre compte${site ? ` sur <${site}>` : " sur le site du tournoi"}.`,
-      `**2. 🎮 Steam** : *Mon espace → Profil →* « Lier mon compte Steam ». Obligatoire pour s'inscrire et jouer.`,
-      `**3. 💬 Discord** : même page, « Lier mon compte Discord ». Vous recevez le rôle de votre équipe, ses salons privés (texte et vocal) et votre pseudo du site.`,
-      `Ensuite : dans *Mon espace → Mon équipe*, créez votre équipe ou rejoignez-la avec le code de votre capitaine.`,
-      ``,
-      `## 🗺️ Les salons`,
-      `• <#${annonces}>, <#${matchs}>, <#${resultats}> : publiés automatiquement par le site (résultats confirmés seulement).`,
-      `• <#${reglement}> : le règlement en vigueur.`,
-      `• <#${general}>, <#${recherche}>, <#${clips}> et les salons vocaux : la communauté.`,
-      `• <#${stream}> : les matchs diffusés.`,
-      `• <#${aide}> : une question ? Ouvrez un ticket privé avec l'organisation.`,
-      ``,
-      `🤝 Fair-play, respect et zéro triche : le règlement du tournoi s'applique aussi ici. Bon jeu !`,
-    ].join("\n"));
+    await message("msg:bienvenue", bienvenue, welcomeText(site, objects));
 
     // Règlement : une publication par section (2 000 caractères au plus par message), refaite à chaque nouvelle version.
     const version = s.rules?.version ?? "aucun";
@@ -258,6 +240,72 @@ export async function syncDiscord(s: SyncState, api: Api) {
     errors.push(e instanceof Error ? e.message : String(e));
   }
   return { objects, members: membersDone ? synced : null, error: errors.length ? errors.join(" · ").slice(0, 500) : null };
+}
+
+const msgHash = (content: string, components?: unknown[]) => hash(content + JSON.stringify(components ?? []));
+
+/** Message de #bienvenue : le tournoi, les 3 étapes (site, Steam, Discord) et les salons. */
+function welcomeText(site: string, o: SyncState["objects"]) {
+  const c = (key: string) => `<#${o[`ch:${key}`]?.id}>`;
+  return [
+    `# 👋 Bienvenue au tournoi CS2 inter-agences !`,
+    `Entre collègues de toutes les agences, en 5 contre 5 : les poules d'abord, puis les playoffs jusqu'au titre.`,
+    ``,
+    `## ✅ Pour jouer, 3 étapes`,
+    `**1. 🌐 Le site** : créez votre compte${site ? ` sur <${site}>` : " sur le site du tournoi"}.`,
+    `**2. 🎮 Steam** : *Mon espace → Profil →* « Lier mon compte Steam ». Obligatoire pour s'inscrire et jouer.`,
+    `**3. 💬 Discord** : même page, « Lier mon compte Discord ». Vous recevez le rôle de votre équipe, ses salons privés (texte et vocal) et votre pseudo du site.`,
+    `Ensuite : dans *Mon espace → Mon équipe*, créez votre équipe ou rejoignez-la avec le code de votre capitaine.`,
+    ``,
+    `## 🗺️ Les salons`,
+    `• ${c("annonces")}, ${c("matchs")}, ${c("resultats")} : publiés automatiquement par le site (résultats confirmés seulement).`,
+    `• ${c("reglement")} : le règlement en vigueur.`,
+    `• ${c("general")}, ${c("recherche")}, ${c("clips")} et les salons vocaux : la communauté.`,
+    `• ${c("stream")} : les matchs diffusés.`,
+    `• ${c("aide")} : une question ? Ouvrez un ticket privé avec l'organisation.`,
+    ``,
+    `🤝 Fair-play, respect et zéro triche : le règlement du tournoi s'applique aussi ici. Bon jeu !`,
+  ].join("\n");
+}
+
+export type WelcomeState = { guild: string; site_url: string | null; since: string | null; objects: SyncState["objects"] };
+type ListedMember = { user?: { id: string; bot?: boolean }; joined_at?: string | null };
+export const WELCOME_MAX = 20; // personnes taguées par message (Discord en accepte 100)
+
+/** Accueil des arrivants : le message de #bienvenue est republié tout en bas, avec en tête les nouveaux membres
+ * tagués (une notification chacun). Un seul message dans le salon, jamais un par arrivée. Premier passage : repère
+ * seulement l'heure, sans taguer les membres déjà là. Liste des membres : « Server Members Intent » requis. */
+export async function welcomeNewcomers(s: WelcomeState, api: Api): Promise<{ since: string; message?: { id: string; data: Record<string, unknown> }; error?: string }> {
+  const since = s.since ?? new Date().toISOString();
+  const chan = s.objects["ch:bienvenue"]?.id;
+  if (!s.since || !chan) return { since };
+  const fresh: { id: string; at: string }[] = [];
+  try {
+    for (let after = "0"; ;) {
+      const page = await api<ListedMember[]>(`/guilds/${s.guild}/members?limit=1000&after=${after}`);
+      for (const m of page) if (m.user && !m.user.bot && m.joined_at && Date.parse(m.joined_at) > Date.parse(since)) fresh.push({ id: m.user.id, at: m.joined_at });
+      if (page.length < 1000) break;
+      after = page.at(-1)!.user!.id;
+    }
+  } catch (e) {
+    const denied = e instanceof DiscordError && e.status === 403;
+    return { since, error: denied ? "Discord refuse la liste des membres : activez « Server Members Intent » (portail Discord, onglet Bot)." : e instanceof Error ? e.message : String(e) };
+  }
+  if (!fresh.length) return { since };
+  fresh.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const tagged = fresh.slice(-WELCOME_MAX).map((m) => m.id);
+  const text = welcomeText(s.site_url ?? "", s.objects);
+  const old = s.objects["msg:bienvenue"];
+  try {
+    const m = await api<{ id: string }>(`/channels/${chan}/messages`, { method: "POST", body: {
+      content: `👋 Bienvenue ${tagged.map((id) => `<@${id}>`).join(" ")} !\n\n${text}`, allowed_mentions: { users: tagged } } });
+    // shortcut: ancien message laissé en place si Discord refuse de le supprimer (rare), à effacer à la main.
+    if (old?.id && old.data?.c === chan) await api(`/channels/${chan}/messages/${old.id}`, { method: "DELETE" }).catch(() => undefined);
+    // Même empreinte que le message de la synchronisation : elle ne le réécrit pas (les noms tagués restent).
+    return { since: fresh.at(-1)!.at, message: { id: m.id, data: { c: chan, h: msgHash(text) } } };
+  } catch (e) {
+    return { since, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Découpe un texte en messages de 2 000 caractères au plus, aux fins de ligne si possible. */

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Discord" };
 
-type Status = { guild: string | null; name: string | null; channels: string[]; sync_at: string | null; sync_error: string | null;
+type Status = { guild: string | null; name: string | null; channels: string[]; sync_at: string | null; sync_error: string | null; welcome_error?: string | null;
   dirty: string | null; linked: number; teams: number;
   log: { channel: string; content: string; at: string; status: number | null; error: string | null }[] };
 
@@ -43,6 +43,7 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
   // Lu à chaque affichage (pas le cache) : l'option « Message Content Intent » peut changer dans le portail.
   const app = token ? await discord<{ id: string; flags?: number; interactions_endpoint_url?: string | null }>("/applications/@me").catch(() => null) : null;
   const intent = !!app && !!((app.flags ?? 0) & ((1 << 18) | (1 << 19)));
+  const membersIntent = !!app && !!((app.flags ?? 0) & ((1 << 14) | (1 << 15))); // liste des membres : accueil des arrivants
   const invite = app && `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot&permissions=${INVITE_PERMISSIONS}`;
 
   return (
@@ -72,9 +73,12 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
                       : <Badge>Non branchés : relancez « Configurer le serveur » (Mise en place)</Badge>}</dd>
                     <dt className="text-dim">Message Content Intent</dt>
                     <dd>{intent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé : les tickets ne peuvent pas être archivés</Badge>}</dd>
+                    <dt className="text-dim">Server Members Intent</dt>
+                    <dd>{membersIntent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé : les arrivants ne sont pas accueillis dans #bienvenue</Badge>}</dd>
                   </>}
                 </dl>
                 {s.sync_error && <div className="mb-5"><Notice tone="bad">Dernière synchronisation : {s.sync_error}</Notice></div>}
+                {s.welcome_error && <div className="mb-5"><Notice tone="bad">Accueil des arrivants : {s.welcome_error}</Notice></div>}
                 <div className="flex flex-wrap gap-3">
                   <form method="post" action="/api/discord/sync"><Button type="submit" variant="glass">Synchroniser maintenant</Button></form>
                   <RpcButton fn="admin_discord_test" args={{}} label="Envoyer un essai" success="Message d'essai envoyé dans #organisation." />
@@ -91,7 +95,7 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
             <summary className="cursor-pointer text-lg font-semibold">Ce que le robot crée et tient à jour</summary>
             <ul className="mt-4 grid gap-2 text-sm text-dim">
               <li><span className="text-ink">Rôles</span> : Organisation (administrateurs du site), Caster (à donner à la main), Capitaine, Joueur, et un rôle par équipe.</li>
-              <li><span className="text-ink">📌 Accueil</span> : #bienvenue (le site, comment lier son compte, les salons) et #règlement (repris du site, refait à chaque nouvelle version).</li>
+              <li><span className="text-ink">📌 Accueil</span> : #bienvenue (le site, comment lier son compte, les salons ; chaque arrivant y est tagué en tête du message, qui est republié tout en bas) et #règlement (repris du site, refait à chaque nouvelle version).</li>
               <li><span className="text-ink">🏆 Tournoi CS2</span> : #annonces, #matchs, #résultats, en lecture seule, publiés par le site.</li>
               <li><span className="text-ink">💬 Communauté</span> : #général, #recherche-joueurs, #clips-et-highlights, vocaux Salon 1 et Salon 2.</li>
               <li><span className="text-ink">🎙️ Diffusion</span> : #stream (casters) et vocal Plateau cast (casters et organisation).</li>
@@ -123,6 +127,11 @@ export default async function AdminDiscordPage({ searchParams }: PageProps<"/adm
                   Toujours dans l&apos;onglet « Bot », section « Privileged Gateway Intents » : activez « Message Content Intent » puis « Save Changes ».
                   Sans lui, le robot ne peut pas relire les tickets pour les archiver (ils ne se ferment pas).{" "}
                   {app && (intent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé</Badge>)}
+                </p>
+                <p className="mt-2 text-dim">
+                  Même section : activez aussi « Server Members Intent » puis « Save Changes ». Le robot voit alors les arrivées et
+                  tague chaque nouveau membre dans #bienvenue, au-dessus du message d&apos;accueil.{" "}
+                  {app && (membersIntent ? <Badge tone="good">Activé</Badge> : <Badge>Non activé</Badge>)}
                 </p>
               </li>
               <li>

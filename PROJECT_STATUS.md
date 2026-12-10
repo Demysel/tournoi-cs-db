@@ -129,7 +129,7 @@ _Mis à jour à chaque étape importante._
 
 ## Mise en production
 
-- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 43 migrations appliquées ;
+- **Supabase** : projet `tournoi-cs2` créé (région Paris), les 44 migrations appliquées ;
   tâches `pg_cron` `tournoi-relances` (toutes les heures) et `tournoi-reveil` (toutes les 10 min, 8 h–22 h).
   Votre compte est super-administrateur.
   Contrôle de sécurité Supabase : aucune table sans RLS ; seuls avertissements, voulus,

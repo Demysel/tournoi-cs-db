@@ -248,4 +248,36 @@ describe("Discord : liaison des comptes et synchronisation", () => {
     expect(sent.length).toBeLessThanOrEqual(1); // déjà parti ou en file : une seule fois
     await sql("update private.app_config set discord_dirty = null");
   });
+
+  it("accueil des arrivants : jeton seulement, salons et message du robot, repère et message enregistrés, appel chaque minute", async () => {
+    const [{ token }] = await sql<{ token: string }>("select discord_sync_token token from private.app_config");
+    const cap = await makeUser();
+    expect(await ok(anon(), "discord_welcome_state", { p_token: "0".repeat(64) })).toBeNull();
+    expect(await ok(admin.db, "discord_welcome_state", { p_token: null })).toBeNull(); // la tâche seulement, pas l'administration
+    expect(await ko(cap.db, "discord_welcome_save", { p_token: null, p_since: null, p_msg: null, p_data: null, p_error: null })).toMatch(/refusé/);
+
+    await sql("update private.app_config set discord_sync_started = null, discord_dirty = null, discord_welcome_since = null");
+    await ok(anon(), "discord_sync_save", { p_token: token, p_objects: { "ch:bienvenue": { id: "500000000000000101" }, "role:joueur": { id: "500000000000000102" } },
+      p_members: null, p_dirty: null, p_error: null });
+    type W = { guild: string; since: string | null; objects: Record<string, { id: string }> };
+    const st = await ok<W>(anon(), "discord_welcome_state", { p_token: token });
+    expect(st).toMatchObject({ guild: GUILD, since: null });
+    expect(Object.keys(st.objects)).toEqual(["ch:bienvenue"]); // ni rôles ni webhooks
+
+    await ok(anon(), "discord_welcome_save", { p_token: token, p_since: "2026-12-10T19:05:00+00:00", p_msg: "500000000000000103",
+      p_data: { c: "500000000000000101", h: "1" }, p_error: null });
+    const st2 = await ok<W>(anon(), "discord_welcome_state", { p_token: token });
+    expect(Date.parse(st2.since!)).toBe(Date.parse("2026-12-10T19:05:00Z"));
+    expect(st2.objects["msg:bienvenue"]).toEqual({ id: "500000000000000103", data: { c: "500000000000000101", h: "1" } });
+    await ok(anon(), "discord_welcome_save", { p_token: token, p_since: null, p_msg: null, p_data: null, p_error: "intention absente" });
+    expect((await sql("select discord_welcome_error e, discord_welcome_since is not null s from private.app_config"))[0]).toEqual({ e: "intention absente", s: true });
+    expect(await ok(admin.db, "admin_discord_status")).toMatchObject({ welcome_error: "intention absente" });
+
+    // Tâche planifiée : appelle l'accueil quand aucune synchronisation n'est en attente ; occupé pendant une synchronisation.
+    await sql("select private.discord_cron()");
+    expect((await sql("select 1 from net.http_request_queue where url = 'https://tournoi.example.test/api/discord/accueil'")).length).toBeGreaterThan(0);
+    await sql("update private.app_config set discord_sync_started = now()");
+    expect(await ok(anon(), "discord_welcome_state", { p_token: token })).toEqual({ busy: true });
+    await sql("update private.app_config set discord_sync_started = null, discord_welcome_error = null");
+  });
 });

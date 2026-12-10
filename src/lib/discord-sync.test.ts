@@ -3,7 +3,7 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { FakeDiscord } from "./discord-fake";
-import { syncDiscord, TEAMS_PER_CATEGORY, type SyncState } from "./discord-sync";
+import { syncDiscord, TEAMS_PER_CATEGORY, welcomeNewcomers, type SyncState } from "./discord-sync";
 import { handleInteraction, verifyInteraction } from "./discord-tickets";
 
 const T1 = "11111111-1111-1111-1111-111111111111", T2 = "22222222-2222-2222-2222-222222222222";
@@ -147,6 +147,48 @@ describe("synchronisation Discord", () => {
     expect(r.error).toContain("Discord indisponible");
     expect(r.members).toBeNull();
     expect(Object.keys(r.objects)).toContain("role:orga");
+  });
+});
+
+describe("accueil des arrivants", () => {
+  it("tague les nouveaux en tête du message republié, une seule fois ; premier passage et sans intention : personne", async () => {
+    const f = new FakeDiscord();
+    const r = await syncDiscord(state(f, { members: [] }), f.api);
+    const welcome = (since: string | null, objects = r.objects) => welcomeNewcomers({ guild: f.guild, site_url: "https://tournoi.example.test", since, objects }, f.api);
+    const chan = byName(f, "bienvenue").id;
+
+    // Premier passage : repère posé, membres déjà là non tagués, rien d'écrit.
+    const before = writes(f).length;
+    const first = await welcome(null);
+    expect(first.message).toBeUndefined();
+    expect(writes(f).length).toBe(before);
+
+    const T0 = "2026-12-10T19:00:00.000000+00:00";
+    f.members.set(U1, { roles: [], nick: null }); f.joined.set(U1, "2026-12-10T18:00:00.000000+00:00"); // déjà là
+    f.members.set(U2, { roles: [], nick: null }); f.joined.set(U2, "2026-12-10T19:05:00.000000+00:00"); // arrivé
+    const w = await welcome(T0);
+    const msgs = f.messages.get(chan)!;
+    expect(msgs).toHaveLength(1); // l'ancien message est remplacé, pas empilé
+    expect(String(msgs[0].content)).toMatch(new RegExp(`^👋 Bienvenue <@${U2}> !\\n\\n# 👋 Bienvenue au tournoi`));
+    expect(String(msgs[0].content)).not.toContain(U1);
+    expect(msgs[0].allowed_mentions).toEqual({ users: [U2] }); // le robot (bot) et les anciens ne sont pas tagués
+    expect(w.since).toBe("2026-12-10T19:05:00.000000+00:00");
+    expect(String(msgs[0].content).length).toBeLessThanOrEqual(2000);
+
+    // Passage suivant : personne de nouveau, rien d'écrit ; la synchronisation garde les noms tagués.
+    const objects = { ...r.objects, "msg:bienvenue": w.message! };
+    const n = writes(f).length;
+    expect((await welcome(w.since, objects)).message).toBeUndefined();
+    await syncDiscord(state(f, { members: [], objects }), f.api);
+    expect(writes(f).slice(n).filter((c) => c.path.includes(`/channels/${chan}/messages`))).toEqual([]);
+    expect(String(f.messages.get(chan)![0].content)).toContain(`<@${U2}>`);
+
+    // « Server Members Intent » désactivé : erreur expliquée, repère inchangé.
+    f.appFlags = 1 << 19;
+    f.joined.set(U1, "2026-12-10T20:00:00.000000+00:00");
+    const off = await welcome(w.since, objects);
+    expect(off.error).toContain("Server Members Intent");
+    expect(off.since).toBe(w.since);
   });
 });
 

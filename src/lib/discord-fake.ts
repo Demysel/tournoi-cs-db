@@ -10,11 +10,12 @@ export class FakeDiscord {
   app = "700000000000000001";
   verifyKey = "0".repeat(64);
   owner: string | null = null; // propriétaire du serveur : Discord refuse au robot de changer son pseudo
-  appFlags = 1 << 19; // « Message Content Intent » activé (sinon les messages sont relus vides)
+  appFlags = (1 << 19) | (1 << 15); // « Message Content Intent » (sinon messages relus vides) et « Server Members Intent »
   interactionsUrl: string | null = null;
   roles: Obj[] = [{ id: this.guild, name: "@everyone", permissions: "0" }, { id: "600000000000000001", name: "Tournoi CS2", permissions: String(INVITE_PERMISSIONS), managed: true }];
   channels: Obj[] = [];
   members = new Map<string, { roles: string[]; nick: string | null }>([[this.bot, { roles: ["600000000000000001"], nick: null }]]);
+  joined = new Map<string, string>(); // date d'arrivée des membres (liste des membres)
   messages = new Map<string, Obj[]>();
   webhooks = new Map<string, Obj[]>();
   originals = new Map<string, Record<string, unknown>>(); // réponses aux boutons, par jeton d'interaction
@@ -109,6 +110,12 @@ export class FakeDiscord {
       this.originals.set(m[2], body ?? {});
       return ok({ id: this.id(), ...body });
     }
+    if (path === `/guilds/${g}/members` && method === "GET") {
+      if (!(this.appFlags & ((1 << 14) | (1 << 15)))) return { status: 403, body: { message: "Missing Access", code: 50001 } };
+      const after = BigInt(query.get("after") ?? "0"), limit = Number(query.get("limit") ?? 1);
+      return ok([...this.members.entries()].filter(([id]) => BigInt(id) > after).sort(([a], [b]) => (BigInt(a) < BigInt(b) ? -1 : 1)).slice(0, limit)
+        .map(([id, mb]) => ({ user: { id, ...(id === this.bot ? { bot: true } : {}) }, joined_at: this.joined.get(id) ?? "2026-01-01T00:00:00.000000+00:00", ...mb })));
+    }
     if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
       let mb = this.members.get(m[1]);
       if (method === "PUT") {
@@ -138,7 +145,7 @@ export class FakeDiscord {
       let raw = "";
       req.on("data", (c) => (raw += c));
       req.on("end", () => {
-        const path = req.url!.replace("/api/v10", "").split("?")[0];
+        const path = req.url!.replace("/api/v10", ""); // requête gardée : handle la lit
         let body: Record<string, unknown> | null = null;
         try { body = raw ? JSON.parse(raw) : null; } catch { body = Object.fromEntries(new URLSearchParams(raw)); }
         const r = this.handle(req.method!, path, body);
